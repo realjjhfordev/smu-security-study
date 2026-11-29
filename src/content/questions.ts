@@ -1,5 +1,7 @@
-// Variant questions imported from the supplied Markdown bank. Source numbers are preserved.
-export type Question = {id:string;partId:number;sectionId:number;sectionTitle:string;sourceSection:string;question:string;options:{number:number;text:string}[];answer:number;explanation:string;reviewStatus:string};
+import { part7Questions } from './part7-questions';
+
+// The first 527 question IDs are also used in saved practice history.
+export type Question = {id:string;partId:number;sectionId:number;sectionTitle:string;sourceSection:string;question:string;options:{number:number;text:string}[];answer:number;explanation:string;reviewStatus:string;references?:{label:string;url:string}[]};
 export const questions: Question[] = [
   {
     "id": "Q001",
@@ -15283,5 +15285,6 @@ export const questions: Question[] = [
     "answer": 3,
     "explanation": "살라미 기법은 한 건당 작은 금액의 이상이 여러 건 누적되는 유형의 사기다.",
     "reviewStatus": "not_fact_checked"
-  }
+  },
+  ...part7Questions
 ];

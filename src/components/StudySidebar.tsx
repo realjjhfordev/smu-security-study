@@ -1,7 +1,7 @@
 import Link from "next/link";
 import StudyIcon from "@/components/StudyIcon";
 
-const tabs = ["대시보드", "개념학습", "문제풀이", "복습·분석", "AI 학습", "도전장", "게시판", "회원"];
+const tabs = ["대시보드", "개념학습", "문제풀이", "복습·분석", "AI 학습", "도전장", "게시판", "회원", "시험 일정"];
 
 export default function StudySidebar({ active, onNavigate }: { active: string; onNavigate?: (tab: string) => void }) {
   return (
