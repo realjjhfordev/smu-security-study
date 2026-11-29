@@ -28,7 +28,7 @@ function validDate(s:unknown):s is string{
   return typeof s==="string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(+parse(s)) && iso(parse(s))===s;
 }
 function todayKorea(){return iso(new Date(Date.now()+9*3600000));}
-export default function StudyPlanner({attempts,onPractice}:{attempts:QuestionAttempt[];onPractice:(id:string)=>void}){
+export default function StudyPlanner({attempts,onPractice,onMock}:{onMock:(industrial:boolean)=>void;attempts:QuestionAttempt[];onPractice:(id:string)=>void}){
   const [config,set]=useState(defaults),[ready,load]=useState(false),[warning,warn]=useState("");
   const today=todayKorea();
   const [month,showMonth]=useState(today.slice(0,7)),[selected,pick]=useState(today);
@@ -95,7 +95,7 @@ export default function StudyPlanner({attempts,onPractice}:{attempts:QuestionAtt
   <label>학습 목표<select value={config.goal} onChange={e=>update({goal:Number(e.target.value)})}>{goals.map((g,i)=><option value={i} key={g.name}>{g.name}</option>)}</select></label>
   <label>하루 공부 시간<select value={config.minutes} onChange={e=>update({minutes:Number(e.target.value)})}>{Array.from({length:48},(_,i)=>(i+1)*15).map(n=><option key={n} value={n}>{n}분</option>)}</select></label></div>
   <p>공부 가능한 요일</p><div className="plan-week">{week.map((v,i)=><button key={v} aria-pressed={config.days.includes(i)} onClick={()=>update({days:config.days.includes(i)?config.days.filter(n=>n!==i):[...config.days,i]})}>{v}</button>)}</div><small>특정 날짜는 아래 달력에서 제외하거나 다시 포함할 수 있어요.</small></section>
-  <section className="panel plan-goal"><h2>{goal.name} 커리큘럼</h2><strong>{bank.length}문항 × {goal.passes}회독 · 목표 정답률 {goal.accuracy}%</strong><p>오답과 헷갈린 문제부터 풀고 해설을 확인하세요. 실전 모의고사 {goal.mocks}회{config.goal===2?"와 AI 응용문제 복습 60분":""}를 권장해요.</p><small>보충 시간은 개별 학습용이에요. 모의고사는 외부 기출 세트로 진행하고, AI 응용문제는 AI 생성 기능 연동 후 활용하세요.</small>
+  <section className="panel plan-goal"><h2>{goal.name} 커리큘럼</h2><strong>{bank.length}문항 × {goal.passes}회독 · 목표 정답률 {goal.accuracy}%</strong><p>오답과 헷갈린 문제부터 풀고 해설을 확인하세요. 실전 모의고사 {goal.mocks}회{config.goal===2?"와 AI 응용문제 복습 60분":""}를 권장해요.</p><small>보충 시간은 개별 학습용이에요. AI 응용문제는 AI 생성 기능 연동 후 활용하세요.</small><p><button onClick={()=>onMock(config.industrial)}>모의고사 만들기</button></p>
   <p>최근 답안 기준 정답률 {seen.length?Math.round(correct/seen.length*100)+"%":"집계 전"} · 풀어본 문제 {seen.length}/{bank.length}</p>
   {seen.length>0&&<p>{correct*100/seen.length<goal.accuracy?"아직 목표 정답률 아래예요. 오늘 틀린 문제의 선지별 근거를 확인하고 다시 풀어 보세요.":"목표 정답률에 도달했어요. 시간 제한을 두고 실전 연습을 시작하세요."}</p>}
   {!dates.length?<p role="status">{!config.exam?"나의 시험일을 입력하면 날짜별 계획이 열려요.":config.exam<=today?"오늘 이후의 시험일을 선택하세요.":config.exam>max?"2년 이내의 시험일을 골라 주세요.":"시험 전 공부 가능한 날짜를 한 날 이상 선택하세요."}</p>:<><p><strong>학습 가능 {dates.length}일 · 권장 하루 {needed}분</strong></p><small>남은 풀이 {queue.length}건에 풀이·해설 각 건당 평균 3분과 보충 {extraMinutes}분을 합산한 예상치예요.</small>{(scheduled<queue.length||budget<extraMinutes)&&<p role="status">현재 시간으로는 문제 {queue.length-scheduled}건과 보충 {extraMinutes-budget}분이 남아요. 공부할 요일이나 하루 시간을 늘리면 다시 배정돼요.</p>}</>}
