@@ -32,7 +32,28 @@ export default function StudyPlanner({attempts,onPractice,onMock}:{onMock:(indus
   const [config,set]=useState(defaults),[ready,load]=useState(false),[warning,warn]=useState("");
   const today=todayKorea();
   const [month,showMonth]=useState(today.slice(0,7)),[selected,pick]=useState(today);
-  const [scores,setScores]=useState<string[]>([]);
+  const [scoreValues,setScoreValues]=useState<Record<string,string>>({});
+  const scoreKey=(industrial:boolean,i:number)=>"smu-planner-score-"+(industrial?"industrial":"engineer")+"-"+i;
+  function changeScore(i:number,value:string){
+    const field=scoreKey(config.industrial,i);
+    setScoreValues(prev=>({...prev,[field]:value}));
+    try{localStorage.setItem(field,value);}catch{warn("현재 브라우저에서 점수를 저장할 수 없어요.");}
+  }
+  useEffect(()=>{
+    function restore(){
+      try{
+        const values:Record<string,string>={};
+        for(const industrial of [false,true])for(let i=0;i<(industrial?4:5);i++){
+          const field=scoreKey(industrial,i);
+          values[field]=localStorage.getItem(field)??"";
+        }
+        setScoreValues(values);
+      }catch{warn("저장한 점수를 읽을 수 없어요.");}
+    }
+    function sync(e:StorageEvent){if(e.key===null||e.key.startsWith("smu-planner-score-"))restore();}
+    restore();window.addEventListener("storage",sync);
+    return ()=>window.removeEventListener("storage",sync);
+  },[]);
   useEffect(()=>{
     try{
       const v=JSON.parse(localStorage.getItem(key)||"null");
@@ -85,12 +106,12 @@ export default function StudyPlanner({attempts,onPractice,onMock}:{onMock:(indus
   }
   const dateCount=parse(monthAt(month,1)+"-01").getTime()-parse(month+"-01").getTime();
   const subjects=config.industrial?4:5;
-  const filled=Array.from({length:subjects},(_,i)=>scores[i]??"");
+  const filled=Array.from({length:subjects},(_,i)=>scoreValues[scoreKey(config.industrial,i)]??"");
   const complete=filled.every(s=>s.trim()!==""&&Number(s)>=0&&Number(s)<=100);
   const mean=filled.reduce((sum,s)=>sum+Number(s),0)/subjects;
   return <div className="planner"><header className="workspace-heading"><p className="eyebrow">STUDY CALENDAR</p><h1>나의 시험 일정</h1><p>시험일까지 공부할 수 있는 날에 문제와 복습 시간을 나눠 담아요.</p></header>
   <details className="panel" open><summary><strong>2027년 정보보안 필기 공개 일정</strong></summary><table><thead><tr>{["회차","원서접수","필기 기간","합격 발표"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rounds.map(row=><tr key={row[0]}>{row.map(x=><td key={x}>{x}</td>)}</tr>)}</tbody></table><small>2026. 11. 30. 확인 · 변경 공지는 <a href={source} target="_blank" rel="noreferrer">CQ 연간시험일정 ↗</a>에서 확인하세요.</small></details>
-  <section className="panel"><h2>학습 조건</h2><div className="plan-fields"><label>준비 종목<select value={Number(config.industrial)} onChange={e=>{update({industrial:e.target.value==="1"});setScores([]);}}><option value="0">정보보안기사 · PART 1–7</option><option value="1">정보보안산업기사 · PART 1–6</option></select></label>
+  <section className="panel"><h2>학습 조건</h2><div className="plan-fields"><label>준비 종목<select value={Number(config.industrial)} onChange={e=>{update({industrial:e.target.value==="1"});}}><option value="0">정보보안기사 · PART 1–7</option><option value="1">정보보안산업기사 · PART 1–6</option></select></label>
   <label>나의 필기시험일<input type="date" value={config.exam} min={shift(today,1)} max={max} onChange={e=>update({exam:e.target.value})}/></label>
   <label>학습 목표<select value={config.goal} onChange={e=>update({goal:Number(e.target.value)})}>{goals.map((g,i)=><option value={i} key={g.name}>{g.name}</option>)}</select></label>
   <label>하루 공부 시간<select value={config.minutes} onChange={e=>update({minutes:Number(e.target.value)})}>{Array.from({length:48},(_,i)=>(i+1)*15).map(n=><option key={n} value={n}>{n}분</option>)}</select></label></div>
@@ -104,5 +125,5 @@ export default function StudyPlanner({attempts,onPractice,onMock}:{onMock:(indus
   <div className="plan-grid">{week.map(w=><small key={w}>{w}</small>)}{Array.from({length:parse(month+"-01").getUTCDay()},(_,i)=><span key={"gap"+i}/>)}{Array.from({length:dateCount/86400000},(_,i)=>{const d=shift(month+"-01",i),j=dates.indexOf(d);return <button key={d} aria-label={d} aria-pressed={selected===d} onClick={()=>pick(d)}>{i+1}<small>{d===config.exam?"시험일":j>=0?(slice(j+1)-slice(j))+"문항":config.excluded.includes(d)?"제외":""}</small></button>;})}</div>
   <h3>{selected} 학습</h3>{index>=0?<><p>{tasks.length}문항 · 풀이와 해설 {tasks.length*3}분{supplements.has(selected)?" · 모의고사·보충 연습 "+supplements.get(selected)+"분":""}</p><div className="plan-tasks">{tasks.map((q,i)=><button key={i} onClick={()=>onPractice(q.id)}>{q.id} · {q.sectionTitle}</button>)}</div></>:<p>{selected===config.exam?"필기시험 당일":"배정된 학습이 없어요."}</p>}
   {selected>=today&&selected<config.exam&&<button onClick={()=>update({excluded:index>=0?[...config.excluded,selected]:config.excluded.filter(d=>d!==selected),included:index<0&&!config.included.includes(selected)?[...config.included,selected]:config.included})}>{index>=0?"이 날짜만 쉬기":"이 날 공부하기"}</button>}</section>
-  <section className="panel"><h2>과락 확인</h2><p>모의고사 과목별 점수를 입력하세요. {subjects}과목 평균 60점 이상이고 모든 과목이 40점 이상이어야 합격권이에요.</p><div className="plan-fields">{filled.map((v,i)=><label key={i}>{i+1}과목<input type="number" min="0" max="100" value={v} onChange={e=>setScores(prev=>{const next=[...prev];next[i]=e.target.value;return next;})}/></label>)}</div>{complete&&<p role="status">평균 {mean.toFixed(1)}점 · {filled.some(s=>Number(s)<40)?filled.flatMap((s,i)=>Number(s)<40?[i+1+"과목"]:[]).join(", ")+" 과락 · 해당 과목부터 복습하세요.":mean>=60?"합격 기준 충족":"평균 60점 미달"}</p>}</section>{warning&&<p role="alert">{warning}</p>}</div>;
+  <section className="panel"><h2>과락 확인</h2><p>모의고사 과목별 점수를 입력하세요. {subjects}과목 평균 60점 이상이고 모든 과목이 40점 이상이어야 합격권이에요.</p><div className="plan-fields">{filled.map((v,i)=><label key={i}>{i+1}과목<input type="number" min="0" max="100" value={v} onChange={e=>changeScore(i,e.target.value)}/></label>)}</div>{complete&&<p role="status">평균 {mean.toFixed(1)}점 · {filled.some(s=>Number(s)<40)?filled.flatMap((s,i)=>Number(s)<40?[i+1+"과목"]:[]).join(", ")+" 과락 · 해당 과목부터 복습하세요.":mean>=60?"합격 기준 충족":"평균 60점 미달"}</p>}</section>{warning&&<p role="alert">{warning}</p>}</div>;
 }
