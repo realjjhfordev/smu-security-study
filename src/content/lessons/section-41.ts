@@ -4,7 +4,18 @@ export const section41: Lesson = {
   "sectionId": 41,
   "partTitle": "PART 7. 정보보호 관리 및 법규",
   "title": "SECTION 41. BCP/DRP",
-  "relatedQuestionIds": [],
+  "relatedQuestionIds": [
+    "Q543",
+    "Q544",
+    "Q545",
+    "Q546",
+    "Q547",
+    "Q548",
+    "Q549",
+    "Q623",
+    "Q624",
+    "Q625"
+  ],
   "blocks": [
     {
       "type": "heading",

@@ -45,3 +45,10 @@
 | [FR-COM-04](com/FR-COM-04.md) | 댓글 작성과 조회 | 안재우 | [M06](../milestones/M06.md) | 부분(브라우저 저장) | 0/1 |
 | [FR-SYS-01](sys/FR-SYS-01.md) | 화면 이동과 주소 상태 복원 | 정재호 및 전원 | [M07](../milestones/M07.md) | 화면 완료 | 1/2 |
 | [FR-SYS-02](sys/FR-SYS-02.md) | 학습 자료 등록과 연결 검증 | 정재호 | [M02](../milestones/M02.md) | 부분 | 1/2 |
+| [FR-PLN-01](pln/FR-PLN-01.md) | 시험 목표와 공부 가능 일정 입력 | 팀에서 배정 | [M08](../milestones/M08.md) | 미구현 | 0/2 |
+| [FR-PLN-02](pln/FR-PLN-02.md) | 시험과 목표에 맞는 커리큘럼 추천 | 팀에서 배정 | [M08](../milestones/M08.md) | 미구현 | 0/3 |
+| [FR-PLN-03](pln/FR-PLN-03.md) | 학습 캘린더 조회와 계획 수정 | 팀에서 배정 | [M08](../milestones/M08.md) | 미구현 | 0/3 |
+| [FR-MOCK-01](mock/FR-MOCK-01.md) | 기존 문제은행에서 모의고사 생성 | 팀에서 배정 | [M09](../milestones/M09.md) | 미구현 | 0/3 |
+| [FR-MOCK-02](mock/FR-MOCK-02.md) | 모의고사 풀이·일괄 채점과 결과 조회 | 팀에서 배정 | [M09](../milestones/M09.md) | 미구현 | 0/3 |
+| [FR-COM-05](com/FR-COM-05.md) | 스터디그룹 만들기와 참여(C) | 팀에서 배정 | [M06](../milestones/M06.md) | 미구현 | — |
+| [FR-COM-06](com/FR-COM-06.md) | 스터디그룹 채팅(C) | 팀에서 배정 | [M06](../milestones/M06.md) | 미구현 | — |

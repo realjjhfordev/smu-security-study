@@ -4,7 +4,23 @@ export const section40: Lesson = {
   "sectionId": 40,
   "partTitle": "PART 7. 정보보호 관리 및 법규",
   "title": "SECTION 40. 정보보호 위험관리",
-  "relatedQuestionIds": [],
+  "relatedQuestionIds": [
+    "Q532",
+    "Q533",
+    "Q534",
+    "Q535",
+    "Q536",
+    "Q537",
+    "Q538",
+    "Q539",
+    "Q540",
+    "Q541",
+    "Q542",
+    "Q619",
+    "Q620",
+    "Q621",
+    "Q622"
+  ],
   "blocks": [
     {
       "type": "heading",

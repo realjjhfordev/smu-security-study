@@ -26,7 +26,7 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
  await act(async()=>root.render(React.createElement(StudyApp)));
  assert.equal(document.querySelector('.question-meta .pill').textContent,'Q001');
  assert.deepEqual(JSON.parse(localStorage.getItem(practiceStorageKey)),[]);
- assert.ok(document.querySelector('.demo-banner').textContent.includes('527문항'));
+ assert.ok(document.querySelector('.demo-banner').textContent.includes('703문항'));
  assert.equal(button('답안 제출').disabled,true);
  await click(document.querySelectorAll('input[name=answer]')[0]);
  assert.equal(button('답안 제출').disabled,true);
@@ -36,7 +36,7 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
  assert.ok(document.querySelector('.result').textContent.includes('해설'));
  assert.equal(document.querySelector('fieldset').disabled,true);
  await click(button('복습·분석'));
- assert.ok(document.querySelector('.stat-grid').textContent.includes('1 / 527'));
+ assert.ok(document.querySelector('.stat-grid').textContent.includes('1 / 703'));
  assert.equal(JSON.parse(localStorage.getItem('smu-ui-v1')).attempts.length,1);
  assert.deepEqual(JSON.parse(localStorage.getItem('smu-ui-v1')).completed,[1]);
  assert.equal(localStorage.getItem('smu-question-attempts-v1'),legacyAttempts);
@@ -46,8 +46,8 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
  await click(related);assert.equal(document.querySelector('.question-meta .pill').textContent,'Q001');
  await click(document.querySelector('.question-concepts button'));assert.ok(current().startsWith('SECTION 01.'));
  await act(async()=>{window.history.back();await new Promise(r=>setTimeout(r,30));});assert.equal(document.querySelector('.question-meta .pill').textContent,'Q001');
- await goto('/?view=문제풀이&question=Q527');assert.equal(document.querySelector('.question-meta .pill').textContent,'Q527');assert.equal(button('다음 문제 →').disabled,true);
- await act(async()=>root.render(null));await act(async()=>root.render(React.createElement(StudyApp)));assert.equal(document.querySelector('.question-meta .pill').textContent,'Q527');
+ await goto('/?view=문제풀이&question=Q703');assert.equal(document.querySelector('.question-meta .pill').textContent,'Q703');assert.equal(button('다음 문제 →').disabled,true);
+ await act(async()=>root.render(null));await act(async()=>root.render(React.createElement(StudyApp)));assert.equal(document.querySelector('.question-meta .pill').textContent,'Q703');
  await goto('/?view=문제풀이&question=Q999');assert.ok(document.querySelector('[role=alert]').textContent.includes('미등록'));assert.equal(button('다음 문제 →').disabled,true);
  const changeSelect=async(select,value)=>act(async()=>{select.value=value;select.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});
  const select=document.querySelector('.question-filters select');
@@ -74,7 +74,17 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
  await click(document.querySelector('.lesson-related a[href$=Q424]'));
  assert.equal(document.querySelector('.question-meta .pill').textContent,'Q424');
  await changeSelect(document.querySelector('.question-filters select'),'7');
- assert.match(document.querySelector('.empty').textContent,/PART 7/);
+ await fill('');
+ assert.equal(document.querySelector('.question-picker select').options.length,177);
+ await changeSelect(document.querySelector('.question-picker select'),'Q703');
+ assert.match(document.querySelector('.question-source').textContent,/정보보호론/);
+ assert.equal(document.querySelector('.question-references'),null);
+ await click(document.querySelectorAll('input[name=answer]')[0]);
+ await click(button('확실해요'));
+ await click(button('답안 제출'));
+ assert.match(document.querySelector('.question-references a').href,/www\.law\.go\.kr/);
+ await fill('424번');
+ assert.match(document.querySelector('.empty').textContent,/이 조건에 맞는 문제가 없어/);
  assert.equal(document.querySelector('.question-panel'),null);
  assert.equal(document.querySelector('.question-picker'),null);
  assert.equal(button('답안 제출'),undefined);
@@ -83,6 +93,7 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
  assert.match(document.querySelector('.empty').textContent,/이 조건에 맞는 문제가 없어/);
  assert.equal(document.querySelector('.question-panel'),null);
  await fill('');
+ await changeSelect(document.querySelector('.question-picker select'),'Q424');
  assert.equal(document.querySelector('.question-meta .pill').textContent,'Q424');
  await act(async()=>root.render(null));
  // Submit every original answer through the real rendered controls, catching answer index mistakes.
@@ -94,7 +105,7 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
   await act(async()=>button('답안 제출').click());
   assert.equal(recorded.at(-1).questionId,q.id);assert.equal(recorded.at(-1).correct,true);
  }
- assert.equal(recorded.length,527);
+ assert.equal(recorded.length,703);
  await act(async()=>root.unmount());
- console.log('PASS: UI submission of all 527 answers, persistence, lesson links, filter URL restoration and empty results without a question card');
+ console.log('PASS: UI submission of all 703 answers, persistence, lesson links, filter URL restoration and empty results without a question card');
 })().catch(e=>{console.error(e);process.exitCode=1});
