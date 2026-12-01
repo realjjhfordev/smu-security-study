@@ -59,6 +59,18 @@ async function authChecks(){
   assert.equal(graded.feedback.answer,source.answer);
   await request("attempt",data);
   await request("attempt",{...data,choice:source.answer},a.cookie,409);
+  // Bookmarks, review notes (answers only for attempted questions) and error reports.
+  assert.deepEqual((await request("bookmark",{questionId:"Q002",on:true})).value,["Q002"]);
+  await request("bookmark",{questionId:"Q999",on:true},a.cookie,400);
+  assert.deepEqual((await request("profile")).value.bookmarks,["Q002"]);
+  assert.deepEqual((await request("profile",{},b.cookie)).value.bookmarks,[]);
+  const {value:notes}=await request("notes");
+  assert.deepEqual(notes.map(n=>n.id),["Q001"],"bookmarked but unsolved Q002 must not leak its answer");
+  assert.equal(notes[0].answer,source.answer);assert.equal(notes[0].correct,false);
+  await request("bookmark",{questionId:"Q002",on:false});
+  await request("report.new",{questionId:"Q001",reason:"정답 오류",body:"2번도 맞는 것 같아요"});
+  await request("report.new",{questionId:"Q001",reason:"아무거나"},a.cookie,400);
+  await request("report.new",{questionId:"Q001",reason:"기타"},"",401);
   await request("completed",{section:1,done:true});
   const other=(await request("profile",{},b.cookie)).value;
   assert.equal(other.attempts.length,0);
@@ -137,5 +149,5 @@ async function authChecks(){
   await request("group.chat",{id:group.id,body:"메시지"},b.cookie,403);
   await request("group.join",{id:group.id},b.cookie);
   assert.equal((await request("group.list",{},b.cookie)).value.find(value=>value.id===group.id).messages.length,1);
-  console.log("PASS: email codes, password reset, accounts, server grading, isolation, mock results, plan history, board, challenge, and group access");
+  console.log("PASS: email codes, password reset, accounts, bookmarks, review notes, reports, server grading, isolation, mock results, plan history, board, challenge, and group access");
 })().catch(error=>{console.error(error);process.exitCode=1;});

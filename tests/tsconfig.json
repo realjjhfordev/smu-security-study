@@ -13,6 +13,8 @@
     "../src/content/**/*.ts",
     "../src/lib/lesson-search.ts",
     "../src/lib/question-bank.ts",
-    "../src/lib/study-plan.ts"
+    "../src/lib/study-plan.ts",
+    "../src/lib/daily.ts",
+    "../src/lib/password-strength.ts"
   ]
 }

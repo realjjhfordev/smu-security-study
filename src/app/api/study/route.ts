@@ -73,6 +73,12 @@ function aiView({answer, explanation, ...record}:StoredAI):AIResult {
 }
 
 type Purpose = "signup"|"reset";
+export const reportReasons = ["정답 오류","해설 오류","오타·표현","보기 중복","기타"];
+type Report = {id:string;questionId:string;reason:string;body:string;author:string;owner:string;date:string;status:"open"|"resolved";note?:string};
+function isAdmin(email:string) {
+  const admins=(process.env.ADMIN_EMAILS??"").split(",").map(v=>v.trim().toLowerCase()).filter(Boolean);
+  return !!email && admins.includes(email.toLowerCase());
+}
 type StoredCode = {hash:string; expires:number; tries:number; sent:number[]};
 const codeTtl = 10*60*1000;
 const devEcho = () => process.env.MAIL_DEV_ECHO==="1" && !process.env.VERCEL;
@@ -119,7 +125,7 @@ async function hashPassword(password:string) {
   return salt+":"+((await derive(password,salt,64)) as Buffer).toString("hex");
 }
 
-async function dispatch(action:string, data:Record<string,unknown>, user:Account|null) {
+async function dispatch(action:string, data:Record<string,unknown>, user:Account|null, email="") {
   if (action === "post.get") {
     const post=await get<Post>("post",id(data.id));
     ensure(post,"게시글을 찾을 수 없어요.",404);
@@ -131,7 +137,37 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
   if (action.startsWith("ai.")) return ai(action,data,owner);
   return atomic(async()=>{
     switch(action) {
-      case "profile": return {user, attempts:await all<QuestionAttempt>("attempt",owner), completed:await get<number[]>("completed",owner,owner)??[]};
+      case "profile": return {user, attempts:await all<QuestionAttempt>("attempt",owner), completed:await get<number[]>("completed",owner,owner)??[], bookmarks:await get<string[]>("bookmark",owner,owner)??[], admin:isAdmin(email)};
+      case "bookmark": {
+        const questionId=id(data.questionId);
+        ensure(questionById.has(questionId)&&typeof data.on==="boolean");
+        const marks=new Set(await get<string[]>("bookmark",owner,owner)??[]);
+        if(data.on) marks.add(questionId); else marks.delete(questionId);
+        await put("bookmark",owner,owner,[...marks]);
+        return [...marks];
+      }
+      case "notes": {
+        // Answers are only revealed for questions this account has already submitted.
+        const attempts=await all<QuestionAttempt>("attempt",owner);
+        const latest=new Map(attempts.map(a=>[a.questionId,a]));
+        const marks=new Set(await get<string[]>("bookmark",owner,owner)??[]);
+        return [...latest.values()].filter(a=>!a.correct||a.confidence!=="확실해요"||marks.has(a.questionId)).map(a=>{
+          const q=questionById.get(a.questionId)!;
+          return {id:q.id,section:q.sectionId,sectionTitle:q.sectionTitle,question:q.question,options:q.options,answer:q.answer,explanation:q.explanation,choice:a.choice,correct:a.correct,confidence:a.confidence,bookmarked:marks.has(q.id)};
+        }).sort((x,y)=>x.id.localeCompare(y.id));
+      }
+      case "report.new": {
+        const questionId=id(data.questionId);
+        ensure(questionById.has(questionId));
+        const reason=text(data.reason,1,20);
+        ensure(reportReasons.includes(reason));
+        const day=koreaDay(), quota=await get<number>("report-quota",owner+":"+day,owner)??0;
+        ensure(quota<10,"오늘은 신고를 더 보낼 수 없어요. 내일 다시 시도해 주세요.",429);
+        const report:Report={id:randomUUID(),questionId,reason,body:typeof data.body==="string"?data.body.trim().slice(0,1000):"",author:user.nickname,owner,date:now(),status:"open"};
+        await put("report",report.id,owner,report);
+        await put("report-quota",owner+":"+day,owner,quota+1);
+        return {ok:true};
+      }
       case "attempt": {
         const questionId = id(data.questionId), requestId = id(data.requestId);
         const key = owner+":"+requestId;
@@ -495,9 +531,12 @@ export async function POST(request:NextRequest) {
       response.cookies.set(cookie,session,{httpOnly:true,sameSite:"lax",secure:origin?.startsWith("https:")??request.nextUrl.protocol==="https:",path:"/",maxAge:ttl});
       return response;
     }
-    const user=token?(await query("SELECT accounts.id, accounts.nickname FROM sessions JOIN accounts ON accounts.id=sessions.owner WHERE hash=? AND expires>?",hash(token),Date.now())).rows[0] as Account|undefined:undefined;
-    if(action==="profile"&&!user) return result({user:null,attempts:[],completed:[]});
-    return result(await dispatch(action,data,user??null));
+    const row=token?(await query("SELECT accounts.id, accounts.nickname, accounts.email FROM sessions JOIN accounts ON accounts.id=sessions.owner WHERE hash=? AND expires>?",hash(token),Date.now())).rows[0]:undefined;
+    // Keep the email out of the Account object: accounts are embedded in shared records (challenges).
+    const user:Account|undefined=row?{id:String(row.id),nickname:String(row.nickname)}:undefined;
+    const email=row?String(row.email):"";
+    if(action==="profile"&&!user) return result({user:null,attempts:[],completed:[],bookmarks:[],admin:false});
+    return result(await dispatch(action,data,user??null,email));
   } catch(error) {
     if(error instanceof Failure) return NextResponse.json({error:error.message},{status:error.status,headers:{"Cache-Control":"no-store"}});
     console.error("Study request failed",error);

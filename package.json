@@ -12,7 +12,8 @@
     "test:planner": "tsc -p tests/tsconfig.json && node tests/study-plan.cjs",
     "test:server": "tsc -p tests/tsconfig.json && node tests/server-flow.cjs",
     "test:dom": "tsc -p tests/tsconfig.ui.json && node tests/dom.cjs && node tests/questions-dom.cjs",
-    "test:browser": "node tests/browser.cjs"
+    "test:browser": "node tests/browser.cjs",
+    "test:daily": "tsc -p tests/tsconfig.json && node tests/daily.cjs"
   },
   "engines": {
     "node": "24.x"

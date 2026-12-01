@@ -1,0 +1,63 @@
+// 정보보안기사 필기·실기에 자주 나오는 약어와 용어. 본문에서 마우스를 올리면 뜻이 보이고, Ctrl+K 검색에도 쓰입니다.
+export type Term = {term:string; full?:string; meaning:string; section?:number};
+
+export const glossary:Term[] = [
+  {term:"CIA",full:"Confidentiality · Integrity · Availability",meaning:"정보보호의 3요소. 기밀성, 무결성, 가용성.",section:1},
+  {term:"AAA",full:"Authentication · Authorization · Accounting",meaning:"인증, 인가, 계정 관리(감사 기록)를 묶어 부르는 접근통제 프레임워크."},
+  {term:"MAC",full:"Mandatory Access Control",meaning:"보안 등급(레이블)에 따라 시스템이 강제로 접근을 통제하는 방식. 메시지 인증 코드(Message Authentication Code)를 뜻하기도 함."},
+  {term:"DAC",full:"Discretionary Access Control",meaning:"자원 소유자가 재량으로 접근 권한을 부여하는 방식."},
+  {term:"RBAC",full:"Role-Based Access Control",meaning:"사용자에게 역할을 주고, 역할 단위로 권한을 부여하는 접근통제."},
+  {term:"PKI",full:"Public Key Infrastructure",meaning:"공개키 인증서를 발급·관리·폐기하기 위한 체계(CA, RA, 저장소 등)."},
+  {term:"CA",full:"Certificate Authority",meaning:"공개키 인증서를 발급하고 서명하는 인증기관."},
+  {term:"CRL",full:"Certificate Revocation List",meaning:"폐기된 인증서 목록. 실시간 확인은 OCSP를 사용."},
+  {term:"OCSP",full:"Online Certificate Status Protocol",meaning:"인증서의 유효 여부를 실시간으로 조회하는 프로토콜."},
+  {term:"AES",full:"Advanced Encryption Standard",meaning:"128비트 블록, 128/192/256비트 키를 쓰는 대칭키 블록 암호 표준."},
+  {term:"DES",full:"Data Encryption Standard",meaning:"64비트 블록, 56비트 키의 구형 대칭키 암호. 현재는 안전하지 않음."},
+  {term:"RSA",meaning:"소인수분해의 어려움에 기반한 공개키 암호. 암호화와 전자서명에 사용."},
+  {term:"ECC",full:"Elliptic Curve Cryptography",meaning:"타원곡선 이산대수 문제 기반 공개키 암호. 짧은 키로 높은 안전성."},
+  {term:"HMAC",full:"Hash-based MAC",meaning:"해시 함수와 비밀키로 메시지 무결성과 출처를 검증하는 코드."},
+  {term:"SHA",full:"Secure Hash Algorithm",meaning:"NIST 표준 해시 함수 계열(SHA-2, SHA-3 등)."},
+  {term:"TLS",full:"Transport Layer Security",meaning:"전송 구간을 암호화하는 프로토콜. SSL의 후속 표준."},
+  {term:"IPSec",meaning:"IP 계층에서 AH(무결성·인증)와 ESP(기밀성 포함)로 패킷을 보호하는 프로토콜 모음."},
+  {term:"VPN",full:"Virtual Private Network",meaning:"공용망 위에 암호화 터널을 만들어 사설망처럼 쓰는 기술."},
+  {term:"DMZ",full:"Demilitarized Zone",meaning:"외부와 내부망 사이에 공개 서버를 두는 완충 구역."},
+  {term:"IDS",full:"Intrusion Detection System",meaning:"침입을 탐지해 경고하는 시스템. 차단은 하지 않음."},
+  {term:"IPS",full:"Intrusion Prevention System",meaning:"침입을 탐지하고 인라인으로 차단까지 하는 시스템."},
+  {term:"WAF",full:"Web Application Firewall",meaning:"HTTP 요청을 분석해 SQL 삽입·XSS 등 웹 공격을 막는 방화벽."},
+  {term:"NAC",full:"Network Access Control",meaning:"단말이 보안 정책을 만족할 때만 네트워크 접속을 허용하는 기술."},
+  {term:"ESM",full:"Enterprise Security Management",meaning:"여러 보안 장비의 로그를 통합 관리하는 시스템."},
+  {term:"SIEM",full:"Security Information and Event Management",meaning:"로그를 수집·상관분석해 보안 이벤트를 탐지하는 통합 관제 시스템."},
+  {term:"SOAR",full:"Security Orchestration, Automation and Response",meaning:"보안 대응 절차를 자동화·연계하는 플랫폼."},
+  {term:"DDoS",full:"Distributed Denial of Service",meaning:"여러 시스템에서 대량 트래픽을 보내 서비스를 마비시키는 공격."},
+  {term:"XSS",full:"Cross-Site Scripting",meaning:"웹 페이지에 악성 스크립트를 삽입해 다른 사용자 브라우저에서 실행시키는 공격. 출력 인코딩으로 방어."},
+  {term:"CSRF",full:"Cross-Site Request Forgery",meaning:"로그인한 사용자의 권한으로 원치 않는 요청을 보내게 하는 공격. CSRF 토큰·SameSite 쿠키로 방어."},
+  {term:"SQL Injection",meaning:"입력값으로 SQL 문을 조작하는 공격. 준비된 문(Prepared Statement)으로 방어."},
+  {term:"SSRF",full:"Server-Side Request Forgery",meaning:"서버가 공격자가 지정한 내부 주소로 요청을 보내게 만드는 공격."},
+  {term:"MITM",full:"Man-in-the-Middle",meaning:"통신 중간에서 데이터를 가로채거나 변조하는 중간자 공격."},
+  {term:"APT",full:"Advanced Persistent Threat",meaning:"특정 대상을 장기간 은밀하게 노리는 지능형 지속 위협."},
+  {term:"ARP Spoofing",meaning:"위조한 ARP 응답으로 IP-MAC 매핑을 속여 트래픽을 가로채는 공격."},
+  {term:"OTP",full:"One-Time Password",meaning:"한 번만 쓰는 일회용 비밀번호."},
+  {term:"MFA",full:"Multi-Factor Authentication",meaning:"지식·소유·생체 중 두 가지 이상 요소를 결합한 인증."},
+  {term:"SSO",full:"Single Sign-On",meaning:"한 번 인증으로 여러 서비스를 이용하는 방식."},
+  {term:"Kerberos",meaning:"티켓(TGT·서비스 티켓)과 KDC를 이용하는 대칭키 기반 인증 프로토콜."},
+  {term:"BCP",full:"Business Continuity Planning",meaning:"재해·장애 시 핵심 업무를 지속하기 위한 계획."},
+  {term:"DRP",full:"Disaster Recovery Planning",meaning:"재해 발생 후 IT 시스템을 복구하기 위한 계획."},
+  {term:"RTO",full:"Recovery Time Objective",meaning:"장애 후 서비스를 복구해야 하는 목표 시간."},
+  {term:"RPO",full:"Recovery Point Objective",meaning:"복구 시 허용 가능한 데이터 손실 시점(얼마 전 데이터까지 복구할지)."},
+  {term:"ISMS-P",meaning:"정보보호 및 개인정보보호 관리체계 인증. 한국인터넷진흥원(KISA)이 운영."},
+  {term:"CC",full:"Common Criteria",meaning:"정보보호 제품 평가를 위한 국제 공통평가기준. EAL 등급 사용."},
+  {term:"DORA",full:"Digital Operational Resilience Act",meaning:"EU 금융권 디지털 운영 복원력 법."},
+  {term:"GDPR",full:"General Data Protection Regulation",meaning:"EU 일반 개인정보보호법."},
+  {term:"DLP",full:"Data Loss Prevention",meaning:"중요 데이터가 외부로 유출되는 것을 탐지·차단하는 솔루션."},
+  {term:"DRM",full:"Digital Rights Management",meaning:"디지털 콘텐츠의 사용 권한을 통제하는 기술."},
+  {term:"Zero Trust",meaning:"\"절대 신뢰하지 말고 항상 검증\"하는 보안 모델. 내부망도 신뢰하지 않음."},
+  {term:"SPF",full:"Sender Policy Framework",meaning:"도메인의 허용 발신 서버를 DNS에 공개해 메일 위조를 막는 기술."},
+  {term:"DKIM",full:"DomainKeys Identified Mail",meaning:"메일에 전자서명을 넣어 발신 도메인과 무결성을 검증."},
+  {term:"DNSSEC",meaning:"DNS 응답에 전자서명을 붙여 위조(캐시 포이즈닝)를 막는 확장."},
+];
+
+const escape = (value:string) => value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+const byLength = [...glossary].sort((a,b)=>b.term.length-a.term.length);
+/** Matches glossary terms as whole words (ASCII boundaries) so "CA" does not match inside "CASE". */
+export const glossaryPattern = new RegExp(`(?<![A-Za-z0-9-])(${byLength.map(t=>escape(t.term)).join("|")})(?![A-Za-z0-9-])`,"g");
+export const glossaryByTerm = new Map(glossary.map(t=>[t.term,t]));
