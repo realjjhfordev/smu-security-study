@@ -10,6 +10,9 @@ Object.assign(global,{window:dom.window,self:dom.window,document:dom.window.docu
 dom.window.HTMLElement.prototype.scrollIntoView=function(){};
 const React=require('react');const {act}=React;const {createRoot}=require('react-dom/client');
 const StudyApp=require('../.test-build/components/StudyApp').default;
+const {CatalogProvider}=require("../.test-build/components/Catalog");const {publicCatalog}=require("../.test-build/lib/server/catalog");
+const App=props=>React.createElement(CatalogProvider,{questions:publicCatalog},React.createElement(StudyApp,props));
+const api=require("./fake-api.cjs").installFakeApi(dom.window);
 const root=createRoot(document.getElementById('root'));
 const buttons=()=>[...document.querySelectorAll('button')];
 const button=text=>buttons().find(b=>b.textContent===text);
@@ -17,7 +20,7 @@ const click=async(el)=>{assert.ok(el,'button exists');await act(async()=>{el.cli
 const current=()=>document.querySelector('.lesson-source-header h2').textContent;
 const fill=async(value)=>{await act(async()=>{const input=document.querySelector('.filters input');Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new dom.window.Event('input',{bubbles:true}));});};
 (async()=>{
- await act(async()=>root.render(React.createElement(StudyApp,{initialTab:'개념학습'})));
+ await act(async()=>root.render(App({initialTab:'개념학습'})));
  assert.ok(current().startsWith('SECTION 37.'));
  assert.equal(document.querySelectorAll('.lesson-toc a').length,4);
  await click(button('다음 단원 →'));assert.ok(current().startsWith('SECTION 38.'));assert.equal(new URL(window.location.href).searchParams.get('section'),'38');
@@ -27,17 +30,17 @@ const fill=async(value)=>{await act(async()=>{const input=document.querySelector
  await fill(' TCP ');assert.deepEqual([...document.querySelectorAll('.section-list section button')].map(x=>x.textContent),lower);
  await fill('DORA');assert.equal(document.querySelectorAll('.section-list section button').length,1);await click(document.querySelector('.section-list section button'));assert.ok(current().startsWith('SECTION 34.'));
  await act(async()=>{const select=document.querySelector('.filters select');select.value='6';select.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});
- await act(async()=>root.render(null));await act(async()=>root.render(React.createElement(StudyApp,{initialTab:'개념학습'})));
+ await act(async()=>root.render(null));await act(async()=>root.render(App({initialTab:'개념학습'})));
  assert.ok(current().startsWith('SECTION 34.'));assert.equal(document.querySelector('.filters input').value,'DORA');assert.equal(document.querySelector('.filters select').value,'6');
  await fill('q519');assert.equal(document.querySelectorAll('.section-list section button').length,1);
  await fill('없는단원xyz');assert.equal(document.querySelectorAll('.section-list section button').length,0);
  await click(button('검색 조건 초기화'));assert.equal(document.querySelectorAll('.section-list section button').length,42);
- await click(button('학습 완료 표시'));assert.ok(JSON.parse(localStorage.getItem('smu-ui-v1')).completed.includes(34));
- await act(async()=>root.render(null));await act(async()=>root.render(React.createElement(StudyApp,{initialTab:'개념학습'})));assert.equal(button('학습 완료 취소').getAttribute('aria-pressed'),'true');
+ await click(button('학습 완료 표시'));assert.ok(api.completed.includes(34));
+ await act(async()=>root.render(null));await act(async()=>root.render(App({initialTab:'개념학습'})));assert.equal(button('학습 완료 취소').getAttribute('aria-pressed'),'true');
  await click(button('대시보드'));assert.equal(new URL(window.location.href).searchParams.get('view'),'대시보드');
- await act(async()=>root.render(null));await act(async()=>root.render(React.createElement(StudyApp,{initialTab:'개념학습'})));assert.ok(document.querySelector('.workspace-heading h1').textContent.includes('오늘도 한 걸음씩'));
+ await act(async()=>root.render(null));await act(async()=>root.render(App({initialTab:'개념학습'})));assert.ok(document.querySelector('.workspace-heading h1').textContent.includes('오늘도 한 걸음씩'));
  await act(async()=>{window.history.pushState(null,'','/learn?section=999&part=999');window.dispatchEvent(new dom.window.PopStateEvent('popstate'));});assert.ok(current().startsWith('SECTION 01.'));assert.equal(button('← 이전 단원').disabled,true);
  await act(async()=>{window.history.pushState(null,'','/learn?section=42');window.dispatchEvent(new dom.window.PopStateEvent('popstate'));});assert.equal(button('다음 단원 →').disabled,true);
  await act(async()=>root.unmount());
- console.log('PASS: React DOM interactions, search/filters, URL, back/forward, remount restoration, completion storage, tabs and invalid IDs');
+ console.log('PASS: React DOM interactions, search/filters, URL, back/forward, remount restoration, server-backed completion, tabs and invalid IDs');
 })().catch(e=>{console.error(e);process.exitCode=1});

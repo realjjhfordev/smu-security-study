@@ -10,7 +10,9 @@
     "test:content": "tsc -p tests/tsconfig.json && node tests/content.cjs",
     "test:questions": "tsc -p tests/tsconfig.json && node tests/questions.cjs",
     "test:planner": "tsc -p tests/tsconfig.json && node tests/study-plan.cjs",
-    "test:server": "tsc -p tests/tsconfig.json && node tests/server-flow.cjs"
+    "test:server": "tsc -p tests/tsconfig.json && node tests/server-flow.cjs",
+    "test:dom": "tsc -p tests/tsconfig.ui.json && node tests/dom.cjs && node tests/questions-dom.cjs",
+    "test:browser": "node tests/browser.cjs"
   },
   "engines": {
     "node": "24.x"
@@ -26,6 +28,8 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "jsdom": "31.0.1",
+    "playwright": "1.65.1",
     "typescript": "7.0.2"
   }
 }
