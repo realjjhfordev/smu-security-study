@@ -31,3 +31,16 @@
 | 화면 크기 | Chromium 헤드리스, 360·768·1440 CSS px | 가입·로그인·일반 문제 선택과 제출·로그아웃·별도 브라우저 문맥 복습 확인. 실제 모바일 기기 미실시 |
 | 공용 운영 환경 | Vercel Production · Neon · GitHub PR #12 병합본 | 새 로그인 화면, 회원가입·로그인·서버 채점·로그아웃·재로그인 후 풀이 기록 유지·Gemini 추가 해설 생성 확인 |
 | 후속 검수 | 운영 및 팀 실제 기기 | KCA 출제기준과 단원 매핑, 실제 휴대폰, 2계정 전체 시연, 운영 보완문제·모의고사·그룹 흐름 검수 대기 |
+
+## 2026-12-01 추가 기능 검증(PR #14·#15)
+
+| 관련 범위 | 환경 | 확인 결과 |
+| --- | --- | --- |
+| 인증번호·재설정·로그인 제한 | 별도 PostgreSQL, `MAIL_DEV_ECHO=1`, `npm run test:server` | 번호 없는 가입·오답·재사용·60초 재전송 거절, 약한 비밀번호 거절, 재설정 후 기존 세션 무효, 미가입 이메일 재설정 응답 동일 |
+| 메일 발송 | 로컬 SMTP 수신기 | Gmail SMTP 경로로 `@naver.com` 주소에 인증번호 메일 전달 확인. 운영 Gmail 발송은 팀 확인 대기 |
+| 북마크·오답노트·신고 | `npm run test:server` | 계정별 북마크 분리, 풀지 않은 북마크 문제의 정답 비공개, 신고 사유 검증과 비회원 거절 |
+| 오늘의 문제·연속 학습·D-day·용어 | `npm run test:daily` | 한국 날짜 경계, 연속 끊김, 같은 날 같은 문제, 용어 단어 경계(CASE·MACRO 제외) |
+| 체험·관리자 | `npm run test:server` (`ADMIN_EMAILS=admin@example.test`) | 체험 문제 외 401, 일반 계정 관리자 API 403, 통계 14일·신고 처리, 신고자 ID 비노출 |
+| 화면 | 헤드리스 Chromium 1440·390px, 라이트·다크 | 대시보드·복습·문제·통합 검색·관리자 화면, 오답노트 PDF 출력, 콘솔 오류 0건 |
+| 운영 | Vercel Production(PR #15 병합본) | `/manifest.webmanifest` 응답 확인 |
+| 전체 자동 검사 | 로컬 | `typecheck`, `test:content`, `test:questions`, `test:planner`, `test:daily`, `test:dom`, `test:server`, `test:browser` 모두 통과 |

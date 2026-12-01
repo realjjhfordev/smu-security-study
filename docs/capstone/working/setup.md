@@ -23,6 +23,12 @@ M00에서 실제 설정을 확인한 사람이 채운다. 값이 없는 항목�
 | `STUDY_DB_PATH` | 서버 | 선택 · 로컬 SQLite 파일 경로 | 로컬 환경 | 기본 `.study-data/study.sqlite` 사용 |
 | `GEMINI_API_KEY` | 서버 비밀값 | Gemini AI 학습 | Vercel Production · Codex HTTP 시크릿 | 기본 채점과 해설 사용 가능 |
 | `STUDY_AI_MODEL` | 서버 | Gemini 모델 ID | Vercel Production · Codex 환경 변수 | Gemini 설정 안내 표시 |
+| `SMTP_USER` | 서버 | 인증번호 메일 발신 Gmail 주소 | Vercel Production·Preview | Resend로 대체, 둘 다 없으면 Vercel에서 가입 불가 |
+| `SMTP_PASS` | 서버 비밀값 | Gmail 앱 비밀번호 16자리(2단계 인증 필요) | Vercel Production·Preview | 위와 같음 |
+| `SMTP_HOST`·`SMTP_PORT` | 서버 | 선택 · 다른 SMTP 서버 | 필요할 때만 | `smtp.gmail.com`·`465` |
+| `RESEND_API_KEY`·`MAIL_FROM` | 서버 비밀값 | 선택 · Resend 발송(무료 발신 주소는 계정 소유자에게만 전달) | Vercel | SMTP가 없을 때만 사용 |
+| `ADMIN_EMAILS` | 서버 | 관리자 이메일 목록(쉼표 구분) | Vercel Production | 관리자 메뉴 없음 |
+| `MAIL_DEV_ECHO` | 서버 | 로컬 시험 전용 · 인증번호를 응답에 포함 | 로컬 통합 시험만 | Vercel에서는 무시 |
 
 ## 재현 기록
 
