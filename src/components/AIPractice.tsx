@@ -2,39 +2,85 @@
 import {useEffect,useState} from "react";
 import {studyRequest} from "@/lib/study-client";
 import type {AIResult} from "@/lib/study-types";
+import type {QuestionAttempt} from "@/lib/practice";
+import {useCatalog} from "./Catalog";
 
-export default function AIPractice({attemptId}:{attemptId:string}) {
-  const [records,setRecords]=useState<AIResult[]>([]);
-  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+type Props = {attemptId:string; attempts?:QuestionAttempt[]; onQuestion?:(id:string)=>void};
+
+function QuizCard({item,busy,onGrade}:{item:AIResult;busy:boolean;onGrade:(choice:number)=>void}) {
+  const [choice,setChoice]=useState<number>(item.graded?.choice??0);
+  const graded=item.graded;
+  return <div className="ai-quiz">
+    <p className="ai-quiz-question preserve-lines">{item.question}</p>
+    <div className="ai-options">{item.options?.map((option,i)=>{
+      const n=i+1, state=graded?(n===graded.answer?" is-answer":n===graded.choice?" is-wrong":""):"";
+      return <label key={i} className={`answer-option${choice===n?" chosen":""}${state}`}><input type="radio" name={item.id} disabled={busy||!!graded} checked={choice===n} onChange={()=>setChoice(n)}/><span>{n}</span><span className="option-text">{option}</span></label>;
+    })}</div>
+    {graded?<div className={`ai-verdict ${graded.choice===graded.answer?"ok":"no"}`} role="status"><b>{graded.choice===graded.answer?"정답이에요 🎉":`아쉬워요 · 정답은 ${graded.answer}번`}</b><p className="preserve-lines">{graded.explanation}</p></div>
+      :<button className="primary-button" disabled={busy||!choice} onClick={()=>onGrade(choice)}>채점하기</button>}
+  </div>;
+}
+
+export default function AIPractice({attemptId,attempts=[],onQuestion}:Props) {
+  const {questionById}=useCatalog();
+  const [records,setRecords]=useState<AIResult[]|null>(null);
+  const [busy,setBusy]=useState<""|"explain"|"question"|"grade">(""),[error,setError]=useState("");
+  const [filter,setFilter]=useState<"all"|"explain"|"question">("all");
   useEffect(()=>{
     let active=true;
-    studyRequest<AIResult[]>("ai.list").then(value=>{if(active)setRecords(value);}).catch(e=>{if(active)setError(e.message);});
+    studyRequest<AIResult[]>("ai.list").then(value=>{if(active)setRecords(value);}).catch(e=>{if(active){setError(e.message);setRecords([]);}});
     return ()=>{active=false;};
   },[]);
-  async function perform(action:string,data:Record<string,unknown>) {
-    setBusy(true);setError("");
+  async function perform(action:string,data:Record<string,unknown>,mode:typeof busy) {
+    setBusy(mode);setError("");
     try {
       const item=await studyRequest<AIResult>(action,data);
-      setRecords(old=>[...old.filter(r=>r.id!==item.id),item]);
+      setRecords(old=>[...(old??[]).filter(r=>r.id!==item.id),item]);
     } catch(e){setError((e as Error).message);}
-    finally{setBusy(false);}
+    finally{setBusy("");}
   }
-  const shown=attemptId?records.filter(record=>record.attemptId===attemptId):records;
-  return <section className="panel">
-    <h3>AI 학습</h3>
-    {attemptId&&<div className="actions">
-      <button disabled={busy} onClick={()=>void perform("ai.generate",{attemptId,kind:"explain"})}>추가 해설</button>
-      <button disabled={busy} onClick={()=>void perform("ai.generate",{attemptId,kind:"question"})}>보완문제 생성</button>
-    </div>}
-    {busy&&<p role="status">AI 요청 처리 중…</p>}{error&&<p role="alert">{error}</p>}
-    {!shown.length&&!attemptId&&<p>저장된 AI 학습 결과가 없어요. 문제 채점 후 추가 학습을 요청할 수 있어요.</p>}
-    {shown.map(item=>item.kind==="explain"?<article key={item.id}><h4>추가 해설</h4><p className="preserve-lines">{item.explanation}</p></article>:<article key={item.id}>
-      <h4>보완문제</h4><p>{item.question}</p>
-      <form onSubmit={event=>{event.preventDefault();void perform("ai.grade",{id:item.id,choice:Number(new FormData(event.currentTarget).get("choice"))});}}>
-        <fieldset disabled={busy||!!item.graded}><legend>답을 골라 주세요</legend>{item.options?.map((option,i)=><label className="answer-option" key={i}><input type="radio" required name="choice" value={i+1} defaultChecked={item.graded?.choice===i+1}/>{option}</label>)}</fieldset>
-        {!item.graded&&<button disabled={busy}>채점</button>}
-      </form>
-      {item.graded&&<p role="status">{item.graded.choice===item.graded.answer?"정답":"오답"} · 정답 {item.graded.answer}번 · {item.graded.explanation}</p>}
-    </article>)}
-  </section>;
+  const list=records??[];
+  const attemptOf=new Map(attempts.map(a=>[a.id,a]));
+
+  // Embedded under a graded question: two actions and this attempt's results.
+  if(attemptId){
+    const shown=list.filter(record=>record.attemptId===attemptId);
+    const has=(kind:string)=>shown.some(r=>r.kind===kind);
+    return <section className="ai-inline">
+      <div className="ai-inline-head"><span className="ai-badge">✨ AI 튜터</span><small>내 답을 바탕으로 더 설명하거나 비슷한 문제를 만들어요.</small></div>
+      <div className="actions">
+        <button disabled={!!busy||has("explain")} onClick={()=>void perform("ai.generate",{attemptId,kind:"explain"},"explain")}>{busy==="explain"?"해설 작성 중…":has("explain")?"추가 해설 ✓":"💡 추가 해설"}</button>
+        <button disabled={!!busy||has("question")} onClick={()=>void perform("ai.generate",{attemptId,kind:"question"},"question")}>{busy==="question"?"문제 만드는 중…":has("question")?"보완문제 ✓":"📝 비슷한 문제 만들기"}</button>
+      </div>
+      {(busy==="explain"||busy==="question")&&<div className="ai-thinking" role="status"><span/><span/><span/> AI가 생각하는 중이에요. 최대 45초 걸릴 수 있어요.</div>}
+      {error&&<p role="alert" className="form-error">{error}</p>}
+      {shown.map(item=>item.kind==="explain"
+        ?<article className="ai-card" key={item.id}><h4>💡 추가 해설</h4><p className="preserve-lines">{item.explanation}</p></article>
+        :<article className="ai-card" key={item.id}><h4>📝 보완문제</h4><QuizCard item={item} busy={!!busy} onGrade={choice=>void perform("ai.grade",{id:item.id,choice},"grade")}/></article>)}
+    </section>;
+  }
+
+  // Full page: history of everything the AI generated for this account.
+  const explains=list.filter(r=>r.kind==="explain").length, quizzes=list.filter(r=>r.kind==="question"), solved=quizzes.filter(q=>q.graded), right=solved.filter(q=>q.graded!.choice===q.graded!.answer).length;
+  const shown=list.filter(r=>filter==="all"||r.kind===filter).slice().reverse();
+  const recentWrong=[...attempts].reverse().filter(a=>!a.correct).slice(0,3);
+  return <>
+    <header className="workspace-heading"><p className="eyebrow">AI TUTOR</p><h1>AI 학습</h1><p>틀린 문제를 AI가 내 답에 맞춰 다시 설명하고, 같은 개념의 새 문제를 만들어 줘요.</p></header>
+    {error&&<p role="alert" className="form-error">{error}</p>}
+    <div className="stat-grid">
+      <article><small>추가 해설</small><strong>{records?explains:<span className="skeleton skeleton-stat"/>}<em> 개</em></strong></article>
+      <article><small>보완문제</small><strong>{records?quizzes.length:<span className="skeleton skeleton-stat"/>}<em> 개</em></strong></article>
+      <article><small>보완문제 정답률</small><strong>{solved.length?`${Math.round(right*100/solved.length)}%`:<em className="stat-empty">아직 없음</em>}</strong></article>
+      <article><small>하루 사용 한도</small><strong>10<em> 회</em></strong><small>한국 시간 자정에 초기화</small></article>
+    </div>
+    {records&&list.length===0?<div className="empty-state"><span aria-hidden="true">✨</span><h3>아직 AI 학습 기록이 없어요</h3><p>문제를 풀고 채점 화면의 <b>💡 추가 해설</b> 또는 <b>📝 비슷한 문제 만들기</b>를 눌러 보세요.</p>
+      {recentWrong.length>0&&onQuestion&&<div className="ai-suggest"><small>최근 틀린 문제부터 시작해 보세요</small>{recentWrong.map(a=><button key={a.id} onClick={()=>onQuestion(a.questionId)}><span className="pill">{a.questionId}</span>{questionById.get(a.questionId)?.question.replace(/\s+/g," ").slice(0,50)}…</button>)}</div>}
+    </div>:<>
+      <div className="actions" role="group" aria-label="종류 필터">{([["all","전체"],["explain","💡 추가 해설"],["question","📝 보완문제"]] as const).map(([k,l])=><button key={k} aria-pressed={filter===k} className={filter===k?"active-chip":""} onClick={()=>setFilter(k)}>{l}</button>)}</div>
+      {shown.map(item=>{const a=attemptOf.get(item.attemptId);const q=a&&questionById.get(a.questionId);return <article className="panel ai-card" key={item.id}>
+        <div className="ai-card-head"><span className={`ai-kind ${item.kind}`}>{item.kind==="explain"?"💡 추가 해설":"📝 보완문제"}</span>{q&&<button className="link-button" onClick={()=>onQuestion?.(q.id)}>원래 문제 {q.id} · {q.question.replace(/\s+/g," ").slice(0,40)}…</button>}{a&&<small>{a.correct?"원래 정답":"원래 오답"} · 내 답 {a.choice}번</small>}</div>
+        {item.kind==="explain"?<p className="preserve-lines">{item.explanation}</p>:<QuizCard item={item} busy={!!busy} onGrade={choice=>void perform("ai.grade",{id:item.id,choice},"grade")}/>}
+      </article>;})}
+    </>}
+  </>;
 }
