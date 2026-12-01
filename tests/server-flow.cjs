@@ -6,12 +6,13 @@ const origin=process.argv[2]??"http://127.0.0.1:3002";
 const runId=randomUUID().slice(0,8);
 let activeCookie="";
 async function request(action,data={},cookie=activeCookie,status=200){
+  const any=status===undefined;
   const response=await fetch(origin+"/api/study",{
     method:"POST",headers:{"Content-Type":"application/json",Origin:origin,Cookie:cookie},
     body:JSON.stringify({action,data}),
   });
   const value=await response.json();
-  assert.equal(response.status,status,`${action}: ${JSON.stringify(value).slice(0,300)}`);
+  if(!any)assert.equal(response.status,status,`${action}: ${JSON.stringify(value).slice(0,300)}`);
   return {value,cookie:response.headers.get("set-cookie")?.split(";")[0]};
 }
 async function account(name){
@@ -46,6 +47,25 @@ async function authChecks(){
   await request("profile",{},oldSession).then(({value})=>assert.equal(value.user,null));
   await request("login",{email,password},"",401);
   await request("login",{email,password:next},"");
+}
+async function adminChecks(userCookie){
+  // Requires the server to run with ADMIN_EMAILS=admin@example.test.
+  await request("admin.stats",{},userCookie,403);
+  await request("admin.stats",{},"",401);
+  const email="admin@example.test",password="Operator-key-2026!";
+  const {value:sent}=await request("auth.code",{email,purpose:"signup"},"",undefined);
+  if(sent.devCode)await request("signup",{email,nickname:"관리자",password,confirmation:password,code:sent.devCode},"");
+  const {cookie}=await request("login",{email,password},"");
+  assert.equal((await request("profile",{},cookie)).value.admin,true);
+  assert.equal((await request("profile",{},userCookie)).value.admin,false);
+  const {value:stats}=await request("admin.stats",{},cookie);
+  assert.ok(stats.accounts>=3&&stats.totalAttempts>=1&&stats.days.length===14&&stats.openReports>=1);
+  const {value:reports}=await request("admin.reports",{},cookie);
+  const report=reports.find(r=>r.questionId==="Q001");
+  assert.ok(report&&report.question&&report.owner===undefined,"reports hide the reporter's account id");
+  const {value:done}=await request("admin.report",{id:report.id,status:"resolved",note:"정답 확인함"},cookie);
+  assert.equal(done.status,"resolved");
+  await request("admin.report",{id:report.id,status:"resolved"},userCookie,403);
 }
 (async()=>{
   await authChecks();
@@ -153,5 +173,6 @@ async function authChecks(){
   await request("group.chat",{id:group.id,body:"메시지"},b.cookie,403);
   await request("group.join",{id:group.id},b.cookie);
   assert.equal((await request("group.list",{},b.cookie)).value.find(value=>value.id===group.id).messages.length,1);
-  console.log("PASS: guest preview, email codes, password reset, accounts, bookmarks, review notes, reports, server grading, isolation, mock results, plan history, board, challenge, and group access");
+  await adminChecks((await account("일반사용자")).cookie);
+  console.log("PASS: admin access control, admin stats and report handling, guest preview, email codes, password reset, accounts, bookmarks, review notes, reports, server grading, isolation, mock results, plan history, board, challenge, and group access");
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -15,6 +15,7 @@ import {useCatalog} from './Catalog';
 import Board from './Board';
 import Challenges from './Challenges';
 import AIPractice from './AIPractice';
+import AdminPanel from './AdminPanel';
 import {previewQuestions} from '@/lib/preview';
 import {BookmarkList,CommandPalette,DailyPanel,ReviewNotes,WeaknessMap} from './StudyTools';
 const emptyPracticeFilters:PracticeFilters={part:0,section:0,search:''};
@@ -24,7 +25,7 @@ export default function StudyApp({initialTab="대시보드"}:{initialTab?:string
  const [user,setUser]=useState<Account|null>(null),[completed,setCompleted]=useState<number[]>([]);
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[completionBusy,setCompletionBusy]=useState(false);
  const [tab,setTabState]=useState(initialTab),[section,setSectionState]=useState(1),[search,setSearchState]=useState(''),[part,setPartState]=useState(0);
- const [questionId,setQuestionId]=useState('Q001'),[attempts,setAttempts]=useState<QuestionAttempt[]>([]),[bookmarks,setBookmarks]=useState<string[]>([]);
+ const [questionId,setQuestionId]=useState('Q001'),[attempts,setAttempts]=useState<QuestionAttempt[]>([]),[bookmarks,setBookmarks]=useState<string[]>([]),[admin,setAdmin]=useState(false);
  const [practiceFilters,setPracticeFilters]=useState<PracticeFilters>(emptyPracticeFilters);
  const updateUrl=(changes:Record<string,string>,replace=false)=>{
   const url=new URL(window.location.href);
@@ -47,7 +48,7 @@ export default function StudyApp({initialTab="대시보드"}:{initialTab?:string
  useEffect(()=>{
   const restore=()=>{
    const params=new URLSearchParams(window.location.search),view=params.get('view');
-   setTabState(view&&['대시보드','모의고사','시험 일정','개념학습','문제풀이','복습·분석','AI 학습','도전장','게시판'].includes(view)?view:initialTab);
+   setTabState(view&&['대시보드','모의고사','시험 일정','개념학습','문제풀이','복습·분석','AI 학습','도전장','게시판','관리자'].includes(view)?view:initialTab);
    const requested=Number(params.get('section')),selectedPart=Number(params.get('part'));
    setSectionState(sections.some(s=>s.id===requested)?requested:1);
    setPartState(curriculum.some(p=>p.id===selectedPart)?selectedPart:0);
@@ -67,8 +68,8 @@ export default function StudyApp({initialTab="대시보드"}:{initialTab?:string
  useEffect(()=>{
   let active=true;
   function refresh(){
-   studyRequest<{user:Account|null;completed:number[];attempts:QuestionAttempt[];bookmarks?:string[]}>("profile").then(profile=>{
-    if(active){setUser(profile.user);setCompleted(profile.completed);setAttempts(profile.attempts);setBookmarks(profile.bookmarks??[]);setReady(true);}
+   studyRequest<{user:Account|null;completed:number[];attempts:QuestionAttempt[];bookmarks?:string[];admin?:boolean}>("profile").then(profile=>{
+    if(active){setUser(profile.user);setCompleted(profile.completed);setAttempts(profile.attempts);setBookmarks(profile.bookmarks??[]);setAdmin(!!profile.admin);setReady(true);}
    }).catch(e=>{if(active){setError(e.message);setReady(true);}});
   }
   function onRestore(event:PageTransitionEvent){if(event.persisted)window.location.reload();}
@@ -109,7 +110,7 @@ export default function StudyApp({initialTab="대시보드"}:{initialTab?:string
  const privateTab=["복습·분석","AI 학습","도전장","시험 일정","모의고사"].includes(tab)||(tab==='문제풀이'&&!preview&&!user);
  const loginLink=()=>"/login?next="+encodeURIComponent(window.location.pathname+window.location.search);
  const heading=(kicker:string,h:string,desc:string)=><header className="workspace-heading"><p className="eyebrow">{kicker}</p><h1>{h}</h1><p>{desc}</p></header>;
- return <main id="main-content" className="workspace"><StudySidebar active={tab} onNavigate={setTab} signedIn={!!user}/><div className="workspace-body"><div className="demo-banner"><span>학습 체험판 · 문제은행 {questions.length}문항</span><span>{user?.nickname?`${user?.nickname}님`:'게스트 학습'} · {ready?(user?'계정에 기록 저장':'공개 학습'):<span className="skeleton skeleton-inline" aria-label="불러오는 중"/>}</span><button className="search-trigger" onClick={()=>window.dispatchEvent(new Event('open-search'))} aria-label="통합 검색 열기 (Ctrl+K)">🔍 검색 <kbd>Ctrl K</kbd></button></div><CommandPalette onSection={openConcept} onQuestion={id=>user?start(id):window.location.assign('/login?next='+encodeURIComponent('/?view=문제풀이&question='+id))}/>{error&&<p role="alert">{error}</p>}
+ return <main id="main-content" className="workspace"><StudySidebar active={tab} onNavigate={setTab} signedIn={!!user} admin={admin}/><div className="workspace-body"><div className="demo-banner"><span>학습 체험판 · 문제은행 {questions.length}문항</span><span>{user?.nickname?`${user?.nickname}님`:'게스트 학습'} · {ready?(user?'계정에 기록 저장':'공개 학습'):<span className="skeleton skeleton-inline" aria-label="불러오는 중"/>}</span><button className="search-trigger" onClick={()=>window.dispatchEvent(new Event('open-search'))} aria-label="통합 검색 열기 (Ctrl+K)">🔍 검색 <kbd>Ctrl K</kbd></button></div><CommandPalette onSection={openConcept} onQuestion={id=>user?start(id):window.location.assign('/login?next='+encodeURIComponent('/?view=문제풀이&question='+id))}/>{error&&<p role="alert">{error}</p>}
  {privateTab&&!user&&<section className="panel"><h2>로그인 후 이용할 수 있어요</h2><p>풀이 기록과 복습 목록은 계정에 저장돼요. 개념학습은 로그인 없이 바로 볼 수 있어요.</p>{ready?<button onClick={()=>window.location.assign(loginLink())}>로그인</button>:<div className="skeleton-block" aria-label="계정 확인 중"><span className="skeleton"/><span className="skeleton"/><span className="skeleton short"/></div>}</section>}
  {tab==='대시보드'&&<>{heading('YOUR LEARNING SPACE',`${user?.nickname||'학습자'}님, 오늘도 한 걸음씩.`, '개념을 읽고, 문제를 풀고, 헷갈린 내용을 다시 확인하세요.')}<section className="study-hero" aria-label="수뭉이와 함께하는 학습 시작"><div className="study-hero-copy"><span className="pill">오늘의 시작 · SECTION 01</span><h2>정보보호의 기본을<br/>단단하게 쌓아보세요.</h2><p>기밀성 · 무결성 · 가용성부터 시작하는 학습</p><button className="primary-button" onClick={()=>{setSection(1);setTab('개념학습');}}>개념학습 시작 ↗</button></div><span className="mascot-caption">수뭉이와 함께하는 오늘의 학습</span></section>{user&&<DailyPanel userId={user.id} attempts={attempts} weak={weak} onQuestion={id=>selectQuestion(id,true)} onPlanner={()=>setTab('시험 일정')}/>}<div className="stat-grid"><article><div className="stat-label"><small>학습 완료 단원</small><StudyIcon index={1}/></div><strong>{ready?<>{completed.length}<em> / 42</em></>:<span className="skeleton skeleton-stat"/>}</strong></article><article><div className="stat-label"><small>누적 풀이</small><StudyIcon index={2}/></div><strong>{ready?<>{attempts.length}<em> 회</em></>:<span className="skeleton skeleton-stat"/>}</strong></article><article><div className="stat-label"><small>첫 풀이 정답률</small><StudyIcon index={3}/></div><strong>{!ready?<span className="skeleton skeleton-stat"/>:first.length?`${rate}%`:<em className="stat-empty">아직 기록 없음</em>}</strong></article><article><div className="stat-label"><small>복습 대상 문제</small><StudyIcon index={4}/></div><strong>{ready?<>{weak.length}<em> 개</em></>:<span className="skeleton skeleton-stat"/>}</strong></article></div><div className="dashboard-section-title"><h2>오늘의 학습 흐름</h2><span>이해하고, 풀고, 다시 확인하기</span></div><div className="two-col"><article className="panel dashboard-card"><span className="pill">LEARN → PRACTICE</span><h2>배운 내용을 확인할 시간</h2><p>문제은행 {questions.length}문항을 풀고 연결된 개념을 확인해 보세요.</p>{user||!ready?<button onClick={()=>start()}>문제 풀기 →</button>:<button onClick={()=>start(previewQuestions[0])}>로그인 없이 {previewQuestions.length}문제 체험하기 →</button>}</article><article className="panel dashboard-card"><span className="pill">REVIEW</span><h2>헷갈려도 괜찮아요</h2><p>오답과 확신이 없었던 문제를 모아 다시 풀어요.</p>{user||!ready?<button onClick={()=>setTab('복습·분석')}>복습 기록 보기 →</button>:<button onClick={()=>window.location.assign(loginLink())}>로그인하고 기록 보기 →</button>}</article></div></>}
  {user&&tab==='모의고사'&&<MockExam initialIndustrial={typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('scope')==='6'}/>}
@@ -125,6 +126,7 @@ export default function StudyApp({initialTab="대시보드"}:{initialTab?:string
   })}</article><article className="panel"><h2>최근 제출 기록</h2>{attempts.length?attempts.slice().reverse().slice(0,10).map(a=><div className="list-row" key={a.id}><span>{a.questionId} · {a.correct?'정답':'오답'} · {a.confidence}</span><button onClick={()=>start(a.questionId)}>문제 보기</button><details><summary>AI 추가 학습</summary><AIPractice attemptId={a.id}/></details><small>{new Date(a.date).toLocaleString('ko-KR')}</small></div>):<p>아직 제출한 답안이 없어요.</p>}</article></>}
  {user&&tab==='AI 학습'&&<AIPractice attemptId=""/>}
  {user&&tab==='도전장'&&<Challenges user={user}/>}
+ {tab==='관리자'&&(admin?<AdminPanel onQuestion={id=>start(id)}/>:ready&&<section className="panel"><h2>관리자만 볼 수 있어요</h2><p>관리자 계정으로 로그인해 주세요.</p></section>)}
  {tab==='게시판'&&<Board user={user} onLogin={()=>window.location.assign(loginLink())}/>}
 
 

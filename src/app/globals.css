@@ -121,3 +121,14 @@ html[data-theme=dark] .lesson-related{border-color:#3a4a85}
 html[data-theme=dark] .plan-fields input,html[data-theme=dark] .plan-fields select,html[data-theme=dark] .planner button{background:var(--surface);color:var(--ink);border-color:var(--line)}
 html[data-theme=dark] .planner button[aria-pressed=true]{background:#3d55d6;color:#fff}
 html[data-theme=dark] .study-hero{background-blend-mode:normal}html[data-theme=dark] .daily-questions li button{background:#121829}
+/* Admin */
+.admin-alert{color:#d92d20!important}.pill-alert{background:#fef3f2!important;color:#b42318!important}
+.stat-grid article>small+strong+small{margin-top:4px}
+.admin-chart{margin:0}.admin-chart figcaption{font-weight:700;font-size:14px;margin-bottom:12px}.admin-chart figcaption small{color:var(--muted);font-weight:400;margin-left:6px}
+.admin-bars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;height:150px;align-items:end}
+.admin-bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}.admin-bar-fill{width:100%;max-width:22px;min-height:2px;background:var(--sm-blue);border-radius:4px 4px 0 0}.admin-bar small{font-size:9px;color:var(--muted)}.admin-bar-value{font-size:9px;color:var(--muted)}
+.admin-table{width:100%;border-collapse:collapse;font-size:12px}.admin-table th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:8px}.admin-table td{border-bottom:1px solid var(--line);padding:8px;vertical-align:middle}.admin-table td button{padding:5px 10px;font-size:11px}
+.admin-hint{font-size:11px!important;margin-top:10px}
+.admin-report{border-top:1px solid var(--line);padding:14px 0}.admin-report-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.admin-report-head small{color:var(--muted);font-size:11px}.admin-report-question{margin:8px 0 4px;color:var(--ink)!important}.admin-note{font-size:12px!important;background:var(--soft);padding:6px 10px;border-radius:6px}
+html[data-theme=dark] .pill-alert{background:#3a1512!important;color:#ff9a8f!important}
+@media(max-width:760px){.admin-table td:nth-child(3),.admin-table th:nth-child(3){display:none}}

@@ -5,13 +5,13 @@ const tabs = ["대시보드", "개념학습", "문제풀이", "복습·분석", 
 
 const labels: Record<string, string> = { "회원": "로그인 · 가입" };
 
-export default function StudySidebar({ active, onNavigate, signedIn = false }: { active: string; onNavigate?: (tab: string) => void; signedIn?: boolean }) {
+export default function StudySidebar({ active, onNavigate, signedIn = false, admin = false }: { active: string; onNavigate?: (tab: string) => void; signedIn?: boolean; admin?: boolean }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-title"><span>SM</span><div>SECURITY STUDY<small>정보보안기사 학습 공간</small></div></div>
       <p className="nav-caption">LEARNING MENU</p>
       <nav aria-label="주 메뉴">
-        {tabs.map((tab, index) => {
+        {(admin ? [...tabs, "관리자"] : tabs).map((tab, index) => {
           if (tab === "회원" && signedIn) return null;
           const content = <><StudyIcon index={index}/>{labels[tab] ?? tab}</>;
           const current = active === tab ? "page" as const : undefined;

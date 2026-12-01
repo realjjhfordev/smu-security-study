@@ -145,6 +145,7 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
   ensure(user,"로그인 후 이용해 주세요.",401);
   const owner = user.id;
   if (action.startsWith("ai.")) return ai(action,data,owner);
+  if (action.startsWith("admin.")) { ensure(isAdmin(email),"관리자만 볼 수 있어요.",403); return admin(action,data); }
   return atomic(async()=>{
     switch(action) {
       case "profile": return {user, attempts:await all<QuestionAttempt>("attempt",owner), completed:await get<number[]>("completed",owner,owner)??[], bookmarks:await get<string[]>("bookmark",owner,owner)??[], admin:isAdmin(email)};
@@ -386,6 +387,45 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
   });
 }
 
+async function admin(action:string,data:Record<string,unknown>) {
+  if (action==="admin.stats") {
+    const today=koreaDay(), days=Array.from({length:14},(_,i)=>new Date(Date.parse(today)-(13-i)*86400000).toISOString().slice(0,10));
+    const day=(iso:string)=>new Date(Date.parse(iso)+9*3600000).toISOString().slice(0,10);
+    const accounts=Number((await query("SELECT COUNT(*) AS n FROM accounts")).rows[0].n);
+    const attempts=(await query("SELECT owner, value FROM records WHERE kind='attempt'")).rows.map(r=>({owner:String(r.owner),...JSON.parse(String(r.value)) as QuestionAttempt}));
+    const joined=(await all<string>("joined")).map(day);
+    const perDay=days.map(d=>({date:d,attempts:0,users:new Set<string>(),signups:joined.filter(j=>j===d).length}));
+    const index=new Map(days.map((d,i)=>[d,i]));
+    const byQuestion=new Map<string,{correct:number;total:number}>();
+    for(const a of attempts){
+      const i=index.get(day(a.date)); if(i!==undefined){perDay[i].attempts++;perDay[i].users.add(a.owner);}
+      const row=byQuestion.get(a.questionId)??{correct:0,total:0}; row.total++; row.correct+=Number(a.correct); byQuestion.set(a.questionId,row);
+    }
+    const hardest=[...byQuestion.entries()].filter(([,r])=>r.total>=3).sort((x,y)=>x[1].correct/x[1].total-y[1].correct/y[1].total||y[1].total-x[1].total).slice(0,10)
+      .map(([qid,r])=>({id:qid,question:questionById.get(qid)?.question??"",accuracy:Math.round(r.correct*100/r.total),total:r.total}));
+    const reports=await all<Report>("report");
+    return {
+      accounts, totalAttempts:attempts.length, activeUsers:new Set(attempts.map(a=>a.owner)).size,
+      today:{attempts:perDay.at(-1)!.attempts,users:perDay.at(-1)!.users.size,signups:perDay.at(-1)!.signups},
+      days:perDay.map(d=>({date:d.date,attempts:d.attempts,users:d.users.size,signups:d.signups})),
+      openReports:reports.filter(r=>r.status==="open").length, posts:(await all("post")).length, exams:(await all("exam")).length,
+      hardest,
+    };
+  }
+  if (action==="admin.reports") return (await all<Report>("report")).reverse().map(({owner:_owner,...r})=>({...r,question:questionById.get(r.questionId)?.question??""}));
+  ensure(action==="admin.report","지원하지 않는 요청이에요.",404);
+  return atomic(async()=>{
+    const report=await get<Report>("report",id(data.id));
+    ensure(report,"신고를 찾을 수 없어요.",404);
+    ensure(data.status==="open"||data.status==="resolved");
+    report.status=data.status;
+    report.note=typeof data.note==="string"?data.note.trim().slice(0,500):report.note;
+    await put("report",report.id,report.owner,report);
+    const {owner:_owner,...view}=report;
+    return view;
+  });
+}
+
 async function ai(action:string,data:Record<string,unknown>,owner:string) {
   if(action==="ai.list") return (await all<StoredAI>("ai",owner)).map(aiView);
   if(action==="ai.grade") return atomic(async()=>{
@@ -520,6 +560,7 @@ export async function POST(request:NextRequest) {
         const stored=await hashPassword(password);
         const inserted=await query("INSERT INTO accounts(id,email,nickname,password) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",randomUUID(),email,nickname,stored);
         ensure(inserted.changes===1,"이미 가입한 이메일이에요.",409);
+        await put("joined",hash(email),"system",now());
         return result({});
       }
       await throttle("login-ip",ip,30,900000,"로그인 시도가 많아요. 15분 뒤 다시 시도해 주세요.");
