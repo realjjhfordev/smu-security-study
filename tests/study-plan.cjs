@@ -71,4 +71,20 @@ for (const minutes of [15,30,90,120,150,720]) {
     }
   }
 }
-console.log("PASS: planner scope, score priority, saved progress, review spacing, mocks, and daily budgets");
+
+// Legacy rounds and sparse practice attempts must not displace stronger evidence.
+const {recentSubjectResults,examVerdict}=require("../.test-build/lib/exam");
+const row=(subject,correct,total)=>({subject,correct,total});
+const fullExam={industrial:true,submitted:true,date:"2026-10-01",ids:Array(80),
+  correct:48,subjects:[row(0,8,20),row(1,12,20),row(2,12,20),row(3,16,20)]};
+assert.equal(examVerdict(fullExam),"pass");
+assert.equal(examVerdict({...fullExam,correct:47}),"fail");
+assert.equal(examVerdict({...fullExam,subjects:[row(0,7,20),...fullExam.subjects.slice(1)]}),"fail");
+assert.equal(examVerdict({...fullExam,subjects:undefined}),"practice");
+assert.equal(examVerdict({...fullExam,subjects:[row(0,8,19),row(1,12,21),...fullExam.subjects.slice(2)]}),"practice");
+const later={...fullExam,date:"2026-09-30",submittedAt:"2026-10-02",subjects:[row(0,2,3),row(1,1,1)]};
+const other={...later,industrial:false,date:"2026-11-01"};
+const recent=recentSubjectResults([other,later,fullExam],true);
+assert.deepEqual(recent.find(r=>r.subject===0),row(0,2,3));
+assert.deepEqual(recent.find(r=>r.subject===1),fullExam.subjects[1]);
+console.log("PASS: planner scheduling, recent subject evidence, full and practice exam verdicts");

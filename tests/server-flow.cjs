@@ -1,18 +1,19 @@
 const assert = require("node:assert/strict");
 const {randomUUID} = require("node:crypto");
 const {questionById} = require("../.test-build/lib/question-bank");
+const {examVerdict, subjectOf} = require("../.test-build/lib/exam");
 
 const origin=process.argv[2]??"http://127.0.0.1:3002";
 const runId=randomUUID().slice(0,8);
 let activeCookie="";
 async function request(action,data={},cookie=activeCookie,status=200){
-  const any=status===undefined;
   const response=await fetch(origin+"/api/study",{
     method:"POST",headers:{"Content-Type":"application/json",Origin:origin,Cookie:cookie},
     body:JSON.stringify({action,data}),
   });
   const value=await response.json();
-  if(!any)assert.equal(response.status,status,`${action}: ${JSON.stringify(value).slice(0,300)}`);
+  const allowed=Array.isArray(status)?status:[status];
+  assert.ok(allowed.includes(response.status),`${action}: expected ${allowed}, got ${response.status}`);
   return {value,cookie:response.headers.get("set-cookie")?.split(";")[0]};
 }
 async function account(name){
@@ -33,7 +34,10 @@ async function authChecks(){
   const {value:first}=await request("auth.code",{email,purpose:"signup"},"");
   await request("auth.code",{email,purpose:"signup"},"",429); // 60s resend cooldown
   const wrong=first.devCode==="111111"?"222222":"111111";
-  await request("signup",{email,nickname:"인증",password,confirmation:password,code:wrong},"",400);
+  for (const tries of [1,2]) {
+    const invalid=await request("signup",{email,nickname:"인증",password,confirmation:password,code:wrong},"",400);
+    assert.ok(invalid.value.error.includes(`(${tries}/5)`));
+  }
   await request("signup",{email,nickname:"인증",password:"password1",confirmation:"password1",code:first.devCode},"",400); // weak password
   await request("signup",{email,nickname:"인증",password,confirmation:password,code:first.devCode},"");
   // Reset: unknown emails look the same as known ones; the code changes the password and ends sessions.
@@ -53,7 +57,7 @@ async function adminChecks(userCookie){
   await request("admin.stats",{},userCookie,403);
   await request("admin.stats",{},"",401);
   const email="admin@example.test",password="Operator-key-2026!";
-  const {value:sent}=await request("auth.code",{email,purpose:"signup"},"",undefined);
+  const {value:sent}=await request("auth.code",{email,purpose:"signup"},"",[200,409]);
   if(sent.devCode)await request("signup",{email,nickname:"관리자",password,confirmation:password,code:sent.devCode},"");
   const {cookie}=await request("login",{email,password},"");
   assert.equal((await request("profile",{},cookie)).value.admin,true);
@@ -101,12 +105,38 @@ async function adminChecks(userCookie){
   assert.equal(other.completed.length,0);
   await request("ai.generate",{attemptId:data.requestId,kind:"explain"},b.cookie,404);
   if(!process.env.GEMINI_API_KEY||!process.env.STUDY_AI_MODEL)await request("ai.generate",{attemptId:data.requestId,kind:"explain"},a.cookie,503);
+  if(process.env.TEST_LIVE_GEMINI==="1") {
+    const generated=async(kind)=>(await request("ai.generate",{attemptId:data.requestId,kind})).value;
+    assert.ok((await generated("explain")).explanation);
+    const quiz=await generated("question");
+    assert.equal(quiz.options.length,4);
+    assert.equal(quiz.answer,undefined);
+    assert.equal(quiz.explanation,undefined);
+    const grade={id:quiz.id,choice:1};
+    const result=(await request("ai.grade",grade)).value;
+    assert.ok(result.graded.explanation);
+    assert.deepEqual((await request("ai.grade",grade)).value,result);
+    await request("ai.grade",{...grade,choice:2},activeCookie,409);
+    assert.deepEqual((await request("ai.list")).value.find(item=>item.id===quiz.id),result);
+    console.log("PASS: live Gemini explanation, quiz generation, grading and history");
+  }
   await request("logout");
   assert.equal((await request("profile")).value.user,null);
   activeCookie=(await request("login",{email:a.email,password:a.password},"")).cookie;
   assert.equal((await request("profile")).value.attempts.length,1);
   assert.deepEqual((await request("profile")).value.completed,[1]);
 
+  for (const industrial of [true,false]) {
+    const count=industrial?80:100;
+    const full=(await request("exam.new",{industrial,count})).value;
+    assert.equal(new Set(full.ids).size,count);
+    const totals=Array(count/20).fill(0);
+    for (const id of full.ids) totals[subjectOf(questionById.get(id).partId)]++;
+    assert.deepEqual(totals,Array(count/20).fill(20));
+    const scored=(await request("exam.change",{id:full.id,type:"submit"})).value;
+    assert.equal(examVerdict(scored),"fail");
+    assert.equal(scored.subjects.length,count/20);
+  }
   const exam=(await request("exam.new",{industrial:true,count:5})).value;
   assert.equal(new Set(exam.ids).size,5);
   assert.equal(exam.results,undefined);
@@ -117,6 +147,7 @@ async function adminChecks(userCookie){
   }
   const submitted=(await request("exam.change",{id:exam.id,type:"submit"})).value;
   assert.equal(submitted.correct,3);
+  assert.equal(examVerdict(submitted),"practice");
   assert.equal(submitted.results.length,5);
   assert.deepEqual((await request("exam.change",{id:exam.id,type:"submit"})).value,submitted);
   assert.equal((await request("exam.list",{},b.cookie)).value.length,0);

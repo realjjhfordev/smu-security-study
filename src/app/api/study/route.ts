@@ -9,6 +9,7 @@ import {all, atomic, get, put, query, remove} from "@/lib/server/database";
 import {feedback,publicCatalog} from "@/lib/server/catalog";
 import {previewQuestions} from "@/lib/preview";
 import {buildStudyPlan,studyDates,taskKey} from "@/lib/study-plan";
+import {fullExamCount, questionsPerSubject, recentSubjectResults, subjectCount, subjectOf} from "@/lib/exam";
 import {codeMail,sendMail} from "@/lib/server/mail";
 import {acceptablePassword} from "@/lib/password-strength";
 
@@ -44,14 +45,22 @@ function date(input:unknown) {
   ensure(/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(+parsed) && parsed.toISOString().slice(0,10) === value);
   return value;
 }
-function draw(industrial:boolean,count:number) {
-  const ids = questions.filter(q=>!industrial || q.partId<7).map(q=>q.id);
+function sample(ids:string[],count:number) {
   integer(count,1,ids.length);
   for (let i=0; i<count; i++) {
     const j = randomInt(i,ids.length);
     [ids[i],ids[j]] = [ids[j],ids[i]];
   }
   return ids.slice(0,count);
+}
+function draw(industrial:boolean,count:number) {
+  const bank = questions.filter(q=>subjectOf(q.partId)<subjectCount(industrial));
+  if (count !== fullExamCount(industrial)) return sample(bank.map(q=>q.id),count);
+  const selected = Array.from({length:subjectCount(industrial)}, (_,subject)=>{
+    const ids = bank.filter(q=>subjectOf(q.partId)===subject).map(q=>q.id);
+    return sample(ids,questionsPerSubject);
+  }).flat();
+  return sample(selected,count);
 }
 type StoredChallenge = {id:string;owner:Account;invite:string;guest?:Account;ids:string[];date:string;entries:Record<string,{answers:number[];confidences?:string[];submitted:boolean;score?:number;submittedAt?:string}>; feedback?:Feedback[]};
 type StoredAI = AIResult & {answer?:number};
@@ -105,21 +114,24 @@ async function issueCode(email:string, purpose:Purpose) {
   return code;
 }
 /** Checks a code and consumes it on success. Five wrong guesses invalidate it. */
-async function verifyCode(email:string, purpose:Purpose, input:unknown) {
+async function withVerifiedCode(email:string, purpose:Purpose, input:unknown, onVerified:()=>Promise<void>) {
   const key = purpose+":"+hash(email);
   const code = typeof input==="string" ? input.trim() : "";
-  await atomic(async()=>{
+  const error = await atomic(async()=>{
     const stored = await get<StoredCode>("email-code",key,"system");
     ensure(stored && stored.expires>Date.now() && stored.tries<5,"인증번호가 만료되었어요. 다시 받아 주세요.",400);
     const expected = Buffer.from(stored.hash,"hex"), actual = Buffer.from(hash(key+":"+code),"hex");
     if (!/^\d{6}$/.test(code) || !timingSafeEqual(expected,actual)) {
       stored.tries++;
       await put("email-code",key,"system",stored);
-      throw new Failure(stored.tries>=5?"인증번호를 5번 틀렸어요. 다시 받아 주세요.":`인증번호가 맞지 않아요. (${stored.tries}/5)`,400);
+      return new Failure(stored.tries>=5?"인증번호를 5번 틀렸어요. 다시 받아 주세요.":`인증번호가 맞지 않아요. (${stored.tries}/5)`,400);
     }
+    await onVerified();
     stored.expires = 0;
     await put("email-code",key,"system",stored);
   });
+  // Commit an incorrect attempt before reporting it to the caller.
+  if (error) throw error;
 }
 async function hashPassword(password:string) {
   const salt=randomBytes(16).toString("hex");
@@ -227,10 +239,10 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
           }
         }
         const done=previous?.done??{};
-        const latestExam=(await all<Exam>("exam",owner)).reverse().find(exam=>exam.industrial===config.industrial&&exam.submitted);
+        const recentResults=recentSubjectResults(await all<Exam>("exam",owner),config.industrial);
         const subjectScores=Array.from({length:config.industrial?4:5},(_,i)=>{
           const manual=scores["smu-planner-score-"+(config.industrial?"industrial":"engineer")+"-"+i];
-          const recent=latestExam?.subjects?.find(item=>item.subject===i&&item.total>=3);
+          const recent=recentResults.find(item=>item.subject===i);
           return manual ? Number(manual) : recent ? Math.round(recent.correct*100/recent.total) : null;
         });
         const plan=buildStudyPlan({industrial:config.industrial,goalIndex:config.goal,target:config.target,
@@ -269,12 +281,13 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
         else if (data.type==="submit") {
           if (!exam.submitted) {
             exam.submitted=true;
+            exam.submittedAt=now();
             exam.position=0;
             exam.results=exam.ids.map(feedback);
             const subjects=new Map<number,{subject:number;correct:number;total:number}>();
             exam.correct=0;
             exam.ids.forEach((qid,index)=>{
-              const subject=Math.max(0,questionById.get(qid)!.partId-3);
+              const subject=subjectOf(questionById.get(qid)!.partId);
               const row=subjects.get(subject)??{subject,correct:0,total:0};
               const earned=Number(exam.results![index].answer===exam.answers[index]);
               row.total++;row.correct+=earned;exam.correct!+=earned;
@@ -431,7 +444,12 @@ async function ai(action:string,data:Record<string,unknown>,owner:string) {
   if(action==="ai.grade") return atomic(async()=>{
     const record=await get<StoredAI>("ai",id(data.id),owner);
     ensure(record?.kind==="question"&&record.answer&&record.explanation,"보완문제를 찾을 수 없어요.",404);
-    record.graded={answer:record.answer,explanation:record.explanation,choice:integer(data.choice,1,4)};
+    const choice=integer(data.choice,1,4);
+    if(record.graded) {
+      ensure(record.graded.choice===choice,"이미 채점한 답안은 변경할 수 없어요.",409);
+      return aiView(record);
+    }
+    record.graded={answer:record.answer,explanation:record.explanation,choice};
     await put("ai",record.id,owner,record);
     return aiView(record);
   });
@@ -540,10 +558,11 @@ export async function POST(request:NextRequest) {
       const password=data.password;
       ensure(typeof password==="string"&&password.length<=128&&password===data.confirmation,"비밀번호가 일치하는지 확인해 주세요.");
       ensure(acceptablePassword(password,email),"더 안전한 비밀번호를 사용해 주세요. 영문, 숫자, 기호를 섞어 8자 이상으로 만들어 주세요.");
-      await verifyCode(email,"reset",data.code);
-      ensure(account,"인증번호가 만료되었어요. 다시 받아 주세요.",400);
-      await query("UPDATE accounts SET password=? WHERE id=?",await hashPassword(password),String(account.id));
-      await query("DELETE FROM sessions WHERE owner=?",String(account.id));
+      await withVerifiedCode(email,"reset",data.code,async()=>{
+        ensure(account,"인증번호가 만료되었어요. 다시 받아 주세요.",400);
+        await query("UPDATE accounts SET password=? WHERE id=?",await hashPassword(password),String(account.id));
+        await query("DELETE FROM sessions WHERE owner=?",String(account.id));
+      });
       return result({});
     }
     if(action==="signup"||action==="login") {
@@ -556,11 +575,12 @@ export async function POST(request:NextRequest) {
         ensure(acceptablePassword(password,email),"더 안전한 비밀번호를 사용해 주세요. 영문, 숫자, 기호를 섞어 8자 이상으로 만들어 주세요.");
         const nickname=text(data.nickname,2,20);
         ensure(!account,"이미 가입한 이메일이에요.",409);
-        await verifyCode(email,"signup",data.code);
-        const stored=await hashPassword(password);
-        const inserted=await query("INSERT INTO accounts(id,email,nickname,password) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",randomUUID(),email,nickname,stored);
-        ensure(inserted.changes===1,"이미 가입한 이메일이에요.",409);
-        await put("joined",hash(email),"system",now());
+        await withVerifiedCode(email,"signup",data.code,async()=>{
+          const stored=await hashPassword(password);
+          const inserted=await query("INSERT INTO accounts(id,email,nickname,password) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",randomUUID(),email,nickname,stored);
+          ensure(inserted.changes===1,"이미 가입한 이메일이에요.",409);
+          await put("joined",hash(email),"system",now());
+        });
         return result({});
       }
       await throttle("login-ip",ip,30,900000,"로그인 시도가 많아요. 15분 뒤 다시 시도해 주세요.");
@@ -574,10 +594,14 @@ export async function POST(request:NextRequest) {
       const [salt,expected]=String(account?.password??"0".repeat(32)+":"+"0".repeat(128)).split(":");
       const computed=(await derive(password,salt,64)) as Buffer;
       ensure(account&&timingSafeEqual(computed,Buffer.from(expected,"hex")),"이메일 또는 비밀번호를 확인해 주세요.",401);
-      await remove("login-limit",limit,"system");
       const session=randomBytes(32).toString("base64url");
-      await query("INSERT INTO sessions(hash,owner,expires) VALUES(?,?,?)",hash(session),String(account.id),Date.now()+ttl*1000);
-      if(token) await query("DELETE FROM sessions WHERE hash=?",hash(token));
+      await atomic(async()=>{
+        // A password reset may have completed while scrypt was running.
+        const inserted=await query("INSERT INTO sessions(hash,owner,expires) SELECT ?,id,? FROM accounts WHERE id=? AND password=?",hash(session),Date.now()+ttl*1000,String(account.id),String(account.password));
+        ensure(inserted.changes===1,"이메일 또는 비밀번호를 확인해 주세요.",401);
+        await remove("login-limit",limit,"system");
+        if(token) await query("DELETE FROM sessions WHERE hash=?",hash(token));
+      });
       const response=result({});
       response.cookies.set(cookie,session,{httpOnly:true,sameSite:"lax",secure:origin?.startsWith("https:")??request.nextUrl.protocol==="https:",path:"/",maxAge:ttl});
       return response;
