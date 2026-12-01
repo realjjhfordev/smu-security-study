@@ -8,7 +8,8 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:3211';
  // Completion is stored per account, so sign in with a fresh test account first.
  const email=`browser-${Date.now()}@example.test`,password='Passphrase-test-123!';
  const api=(action,data)=>page.request.post(base+'/api/study',{headers:{Origin:base},data:{action,data}});
- assert.ok((await api('signup',{email,nickname:'브라우저',password,confirmation:password})).ok());
+ const code=(await (await api('auth.code',{email,purpose:'signup'})).json()).devCode;
+ assert.ok((await api('signup',{email,nickname:'브라우저',password,confirmation:password,code})).ok());
  assert.ok((await api('login',{email,password})).ok());
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const visit=async(path)=>{await page.goto(base+path);await page.locator('.demo-banner').getByText(/공개 학습|계정에 기록 저장/).waitFor();};

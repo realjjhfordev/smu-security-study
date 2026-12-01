@@ -8,6 +8,8 @@ import type {AIResult, Challenge, Exam, PlanConfig, PlanState, Post} from "@/lib
 import {all, atomic, get, put, query, remove} from "@/lib/server/database";
 import {feedback,publicCatalog} from "@/lib/server/catalog";
 import {buildStudyPlan,studyDates,taskKey} from "@/lib/study-plan";
+import {codeMail,sendMail} from "@/lib/server/mail";
+import {acceptablePassword} from "@/lib/password-strength";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -68,6 +70,53 @@ function challengeView(c:StoredChallenge, actor:string):Challenge & {invite?:str
 }
 function aiView({answer, explanation, ...record}:StoredAI):AIResult {
   return record.kind === "explain" ? {...record,explanation} : record;
+}
+
+type Purpose = "signup"|"reset";
+type StoredCode = {hash:string; expires:number; tries:number; sent:number[]};
+const codeTtl = 10*60*1000;
+const devEcho = () => process.env.MAIL_DEV_ECHO==="1" && !process.env.VERCEL;
+/** Counts one event in a fixed window and fails once the limit is reached. */
+async function throttle(kind:string, key:string, max:number, windowMs:number, message:string) {
+  const slot = kind+":"+hash(key)+":"+Math.floor(Date.now()/windowMs);
+  await atomic(async()=>{
+    const used = await get<number>("rate",slot,"system") ?? 0;
+    ensure(used<max,message,429);
+    await put("rate",slot,"system",used+1);
+  });
+}
+async function issueCode(email:string, purpose:Purpose) {
+  const key = purpose+":"+hash(email);
+  const code = String(randomInt(0,1000000)).padStart(6,"0");
+  await atomic(async()=>{
+    const previous = await get<StoredCode>("email-code",key,"system");
+    const recent = (previous?.sent ?? []).filter(time=>Date.now()-time<3600000);
+    ensure(!recent.length || Date.now()-recent.at(-1)!>=60000,"인증번호는 1분에 한 번만 보낼 수 있어요.",429);
+    ensure(recent.length<5,"인증번호 요청이 너무 많아요. 1시간 뒤 다시 시도해 주세요.",429);
+    await put("email-code",key,"system",{hash:hash(key+":"+code),expires:Date.now()+codeTtl,tries:0,sent:[...recent,Date.now()]} satisfies StoredCode);
+  });
+  return code;
+}
+/** Checks a code and consumes it on success. Five wrong guesses invalidate it. */
+async function verifyCode(email:string, purpose:Purpose, input:unknown) {
+  const key = purpose+":"+hash(email);
+  const code = typeof input==="string" ? input.trim() : "";
+  await atomic(async()=>{
+    const stored = await get<StoredCode>("email-code",key,"system");
+    ensure(stored && stored.expires>Date.now() && stored.tries<5,"인증번호가 만료되었어요. 다시 받아 주세요.",400);
+    const expected = Buffer.from(stored.hash,"hex"), actual = Buffer.from(hash(key+":"+code),"hex");
+    if (!/^\d{6}$/.test(code) || !timingSafeEqual(expected,actual)) {
+      stored.tries++;
+      await put("email-code",key,"system",stored);
+      throw new Failure(stored.tries>=5?"인증번호를 5번 틀렸어요. 다시 받아 주세요.":`인증번호가 맞지 않아요. (${stored.tries}/5)`,400);
+    }
+    stored.expires = 0;
+    await put("email-code",key,"system",stored);
+  });
+}
+async function hashPassword(password:string) {
+  const salt=randomBytes(16).toString("hex");
+  return salt+":"+((await derive(password,salt,64)) as Buffer).toString("hex");
 }
 
 async function dispatch(action:string, data:Record<string,unknown>, user:Account|null) {
@@ -385,6 +434,32 @@ export async function POST(request:NextRequest) {
       response.cookies.delete(cookie);
       return response;
     }
+    const ip=(request.headers.get("x-forwarded-for")?.split(",")[0]||request.headers.get("x-real-ip")||"local").trim();
+    if(action==="auth.code"||action==="password.reset") {
+      const email=text(data.email,3,254).toLowerCase();
+      ensure(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),"이메일 주소를 확인해 주세요.");
+      const purpose:Purpose=data.purpose==="reset"||action==="password.reset"?"reset":"signup";
+      const account=(await query("SELECT id FROM accounts WHERE email=?",email)).rows[0];
+      if(action==="auth.code"){
+        await throttle("code-ip",ip,20,3600000,"요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.");
+        if(purpose==="signup") ensure(!account,"이미 가입한 이메일이에요.",409);
+        // For reset, answer the same way whether or not the account exists so emails can't be probed.
+        if(purpose==="reset"&&!account) return result({sent:true});
+        const code=await issueCode(email,purpose);
+        const mail=codeMail(code,purpose);
+        try { await sendMail(email,mail.subject,mail.text,mail.html); }
+        catch(error) { console.error("Mail delivery failed",error); throw new Failure("메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.",502); }
+        return result({sent:true,...(devEcho()?{devCode:code}:{})});
+      }
+      const password=data.password;
+      ensure(typeof password==="string"&&password.length<=128&&password===data.confirmation,"비밀번호가 일치하는지 확인해 주세요.");
+      ensure(acceptablePassword(password,email),"더 안전한 비밀번호를 사용해 주세요. 영문, 숫자, 기호를 섞어 8자 이상으로 만들어 주세요.");
+      await verifyCode(email,"reset",data.code);
+      ensure(account,"인증번호가 만료되었어요. 다시 받아 주세요.",400);
+      await query("UPDATE accounts SET password=? WHERE id=?",await hashPassword(password),String(account.id));
+      await query("DELETE FROM sessions WHERE owner=?",String(account.id));
+      return result({});
+    }
     if(action==="signup"||action==="login") {
       const email=text(data.email,3,254).toLowerCase();
       const password=data.password;
@@ -392,19 +467,21 @@ export async function POST(request:NextRequest) {
       const account=(await query("SELECT * FROM accounts WHERE email=?",email)).rows[0];
       if(action==="signup"){
         ensure(password.length>=8&&password===data.confirmation,"비밀번호가 일치하는지 확인해 주세요.");
+        ensure(acceptablePassword(password,email),"더 안전한 비밀번호를 사용해 주세요. 영문, 숫자, 기호를 섞어 8자 이상으로 만들어 주세요.");
         const nickname=text(data.nickname,2,20);
         ensure(!account,"이미 가입한 이메일이에요.",409);
-        const salt=randomBytes(16).toString("hex");
-        const stored=salt+":"+((await derive(password,salt,64)) as Buffer).toString("hex");
+        await verifyCode(email,"signup",data.code);
+        const stored=await hashPassword(password);
         const inserted=await query("INSERT INTO accounts(id,email,nickname,password) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",randomUUID(),email,nickname,stored);
         ensure(inserted.changes===1,"이미 가입한 이메일이에요.",409);
         return result({});
       }
+      await throttle("login-ip",ip,30,900000,"로그인 시도가 많아요. 15분 뒤 다시 시도해 주세요.");
       const window=Math.floor(Date.now()/900000);
       const limit=hash(email)+":"+window;
       await atomic(async()=>{
         const attempts=await get<number>("login-limit",limit,"system")??0;
-        ensure(attempts<10,"로그인 시도가 많아요. 잠시 뒤 다시 시도해 주세요.",429);
+        ensure(attempts<10,"로그인 시도가 많아요. 15분 뒤 다시 시도해 주세요.",429);
         await put("login-limit",limit,"system",attempts+1);
       });
       const [salt,expected]=String(account?.password??"0".repeat(32)+":"+"0".repeat(128)).split(":");

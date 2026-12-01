@@ -16,13 +16,39 @@ async function request(action,data={},cookie=activeCookie,status=200){
 }
 async function account(name){
   const email=`${name}-${runId}@example.test`, password="Passphrase-test-123!";
-  await request("signup",{email,nickname:name,password,confirmation:password},"");
-  await request("signup",{email,nickname:name,password,confirmation:password},"",409);
+  const {value:sent}=await request("auth.code",{email,purpose:"signup"},"");
+  assert.match(sent.devCode,/^\d{6}$/,"start the server with MAIL_DEV_ECHO=1");
+  await request("signup",{email,nickname:name,password,confirmation:password,code:sent.devCode},"");
+  await request("auth.code",{email,purpose:"signup"},"",409);
+  await request("signup",{email,nickname:name,password,confirmation:password,code:sent.devCode},"",409);
   const {cookie}=await request("login",{email,password},"");
   assert.ok(cookie);
   return {cookie,email,password};
 }
+async function authChecks(){
+  const email=`auth-${runId}@example.test`, password="Passphrase-test-123!";
+  // Signup needs a valid, fresh code.
+  await request("signup",{email,nickname:"인증",password,confirmation:password,code:"000000"},"",400);
+  const {value:first}=await request("auth.code",{email,purpose:"signup"},"");
+  await request("auth.code",{email,purpose:"signup"},"",429); // 60s resend cooldown
+  const wrong=first.devCode==="111111"?"222222":"111111";
+  await request("signup",{email,nickname:"인증",password,confirmation:password,code:wrong},"",400);
+  await request("signup",{email,nickname:"인증",password:"password1",confirmation:"password1",code:first.devCode},"",400); // weak password
+  await request("signup",{email,nickname:"인증",password,confirmation:password,code:first.devCode},"");
+  // Reset: unknown emails look the same as known ones; the code changes the password and ends sessions.
+  const {value:unknown}=await request("auth.code",{email:`nobody-${runId}@example.test`,purpose:"reset"},"");
+  assert.equal(unknown.sent,true);assert.equal(unknown.devCode,undefined);
+  const {cookie:oldSession}=await request("login",{email,password},"");
+  const {value:reset}=await request("auth.code",{email,purpose:"reset"},"");
+  const next="Another-pass-456?";
+  await request("password.reset",{email,code:reset.devCode,password:next,confirmation:next},"");
+  await request("password.reset",{email,code:reset.devCode,password:next,confirmation:next},"",400); // single use
+  await request("profile",{},oldSession).then(({value})=>assert.equal(value.user,null));
+  await request("login",{email,password},"",401);
+  await request("login",{email,password:next},"");
+}
 (async()=>{
+  await authChecks();
   await request("attempt",{},"",401);
   const a=await account("사용자A"), b=await account("사용자B"), c=await account("사용자C");
   activeCookie=a.cookie;
@@ -111,5 +137,5 @@ async function account(name){
   await request("group.chat",{id:group.id,body:"메시지"},b.cookie,403);
   await request("group.join",{id:group.id},b.cookie);
   assert.equal((await request("group.list",{},b.cookie)).value.find(value=>value.id===group.id).messages.length,1);
-  console.log("PASS: accounts, server grading, isolation, mock results, plan history, board, challenge, and group access");
+  console.log("PASS: email codes, password reset, accounts, server grading, isolation, mock results, plan history, board, challenge, and group access");
 })().catch(error=>{console.error(error);process.exitCode=1;});
