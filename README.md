@@ -27,16 +27,9 @@
 
 ## 현재 상태
 
-| 영역 | 상태 |
-| --- | --- |
-| 개념학습 | 7 PART·42 SECTION 개념요약, 검색·PART 필터, 관련 기출 양방향 연결 |
-| 문제풀이 | 문제은행 703문항(Q001~Q703, PART 1~7, 2026-11-30 기준). 보기·확신도 선택, 제출, 해설, 다시 풀기 |
-| 복습·분석 | 첫 풀이 정답률, 오답·헷갈림 복습 목록, 학습 완료 표시, 대시보드 |
-| 회원 | 가입·로그인 화면 목업 |
-| AI 학습 | 고정 샘플 문구 |
-| 도전장·게시판 | 화면 체험용 |
+공개 개념·게시판을 둘러보고, 가입 후 일반 문제·모의고사·도전장을 서버에서 채점할 수 있습니다. 계정별 풀이·학습 완료·일정과 게시글·댓글·그룹 채팅은 서버 SQLite에 저장됩니다. 기존 게스트 기록은 브라우저에 남겨 두며 새 계정에는 자동으로 가져오지 않습니다.
 
-지금은 모든 기록이 브라우저(localStorage)에만 저장되고 채점도 브라우저에서 합니다. 다음 단계는 실제 로그인, 서버 채점, 계정별 기록 저장입니다. 기능별 상세 판정은 [기능 색인](docs/capstone/requirements/INDEX.md)에 있습니다.
+시험 일정은 문제은행 PART 분류를 바탕으로 추천합니다. 시험일에 적용되는 공식 출제기준과 42개 단원의 전체 매핑은 검토가 필요합니다. 추가 해설과 보완문제는 아래 AI 환경 변수를 설정했을 때 생성됩니다.
 
 Q001~Q527은 기존 PART 1~6 문제입니다. Q528~Q703은 제공받은 정보보호론 문항의 출제 포인트를 바탕으로 변형한 PART 7 연습문제입니다. 법령 일반은 SECTION 39에 연결하며, 관련 법령을 2026년 11월 30일 기준으로 확인할 수 있도록 채점 후 해설에 근거 링크를 표시합니다. 새 문제은행의 풀이 기록은 별도 브라우저 저장 키를 사용해 복습·정답률을 새로 집계합니다. 학습 완료 표시와 게시판 기록은 기존 저장 방식을 사용합니다.
 
@@ -65,9 +58,29 @@ npm run dev        # http://localhost:3000
 | `npm run typecheck` | 타입 검사 |
 | `npm run test:content` | 개념 자료 검사 |
 | `npm run test:questions` | 문제 자료 검사(번호 중복, 보기 4개, 정답 범위, 개념 연결) |
+| `npm run test:planner` | 추천 범위·시간·복습 간격 검사 |
+| `npm run test:server -- http://127.0.0.1:3002` | 실행 중인 앱의 계정·채점·권한·일정·커뮤니티 통합 검사 |
 | `npm run build` | 운영 빌드 |
 
 Windows PowerShell에서 npm 실행 정책 오류가 나면 `npm.cmd`를 사용합니다. 자세한 환경 기록은 [공용 환경 기록](docs/capstone/working/setup.md)에 있습니다.
+
+### 팀 프로토타입 실행
+
+- 로컬 개발에서는 기본 DB로 `.study-data/study.sqlite`를 사용합니다. `STUDY_DB_PATH`에 다른 경로를 지정할 수 있습니다. 파일은 첫 서버 요청에서 생성됩니다.
+- **Vercel 운영 배포**는 연결된 Neon의 `POSTGRES_URL`을 사용합니다. `DATABASE_URL`도 지원합니다. 변수는 Production에 적용하고 Node.js 24를 선택하세요. 첫 요청에서 필요한 테이블을 만듭니다. 로컬 SQLite에 저장된 기록은 별도로 유지됩니다. 운영에서 AI 학습을 쓰려면 `GEMINI_API_KEY`와 `STUDY_AI_MODEL`도 Vercel의 Production에 등록하세요.
+- Gemini AI는 선택 설정입니다. [Google AI Studio](https://aistudio.google.com/app/apikey)에서 API 키를 발급받고, [Gemini API 가격표](https://ai.google.dev/gemini-api/docs/pricing)와 프로젝트 한도에서 **무료 티어를 지원하는 모델**을 확인하세요. 비용을 피하려면 무료 프로젝트에서 결제를 활성화하지 마세요. [무료 티어 제한](https://ai.google.dev/gemini-api/docs/rate-limits)은 모델·프로젝트에 따라 달라집니다.
+- 저장소 루트의 `.env.local` 또는 서버 환경 설정에 `GEMINI_API_KEY`와 `STUDY_AI_MODEL`을 설정하고 서버를 재시작하세요. 모델 값에는 `models/` 접두사 없이 모델 ID만 넣으세요. 키는 서버에서만 사용합니다. 호스팅 환경에서 외부 요청을 제한하는 경우 `generativelanguage.googleapis.com`으로 HTTPS 요청이 허용되어야 합니다.
+- 설정 후 로그인해서 문제를 한 번 제출하고 **추가 해설** 또는 **보완문제 생성**을 누르세요. 키가 없거나 Gemini 한도에 도달해도 기본 채점과 해설을 사용할 수 있습니다.
+- 통합 시험은 계정과 기록을 생성하므로 별도 DB로 실행하세요.
+
+```sh
+npm run build
+STUDY_DB_PATH=/tmp/smu-integration.sqlite npm run start -- --port 3002
+# 다른 터미널
+npm run test:server -- http://127.0.0.1:3002
+```
+
+프로토타입 초기값은 이메일 확인 없이 이메일·비밀번호 가입, 7일 세션, 한국 날짜 기준 AI 계정당 10회·서비스 전체 100회입니다. AI 한도와 이메일 확인은 운영 정책에 맞게 검토하세요.
 
 ## 주요 파일
 

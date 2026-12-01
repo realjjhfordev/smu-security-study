@@ -1,12 +1,17 @@
 "use client";
 import {useRef,useState} from 'react';
 import {curriculum,sections} from '@/content/curriculum';
-import {questions,questionById,relatedLessons,confidences,type QuestionAttempt} from '@/lib/question-bank';
+import {relatedLessons,confidences,type QuestionAttempt} from '@/lib/practice';
+import {studyRequest} from '@/lib/study-client';
+import type {AttemptResult} from '@/lib/study-types';
+import {useCatalog} from './Catalog';
+import AIPractice from './AIPractice';
 import InlineText from './InlineText';
 
 export type PracticeFilters={part:number;section:number;search:string};
 
 export default function QuestionPractice({questionId,filters,onFilters,onQuestion,onLesson,onAttempt,ready}:{questionId:string;filters:PracticeFilters;onFilters:(filters:PracticeFilters)=>void;onQuestion:(id:string)=>void;onLesson:(id:number)=>void;onAttempt:(attempt:QuestionAttempt)=>void;ready:boolean}) {
+ const {questions,questionById}=useCatalog();
  const {part,section,search}=filters;
  const query=search.normalize('NFKC').trim().toLowerCase();
  const number=/^q?\s*(\d{1,3})\s*번?$/.exec(query);
@@ -32,25 +37,35 @@ export default function QuestionPractice({questionId,filters,onFilters,onQuestio
 }
 
 function QuestionCard({questionId,onLesson,onAttempt,ready}:{questionId:string;onLesson:(id:number)=>void;onAttempt:(a:QuestionAttempt)=>void;ready:boolean}) {
- const q=questionById.get(questionId)!;
- const [choice,setChoice]=useState<number|null>(null),[confidence,setConfidence]=useState(''),[submitted,setSubmitted]=useState(false);
- const locked=useRef(false);
+ const q=useCatalog().questionById.get(questionId)!;
+ const [choice,setChoice]=useState<number|null>(null),[confidence,setConfidence]=useState('');
+ const [result,setResult]=useState<AttemptResult|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const locked=useRef(false), request=useRef<{key:string;id:string}|null>(null);
+ const submitted=!!result;
  const links=relatedLessons(q.id);
- const submit=()=>{
+ const submit=async()=>{
   if(locked.current||choice===null||!confidence||!ready)return;
   locked.current=true;
-  onAttempt({id:crypto.randomUUID(),questionId:q.id,choice,confidence,correct:choice===q.answer,date:new Date().toISOString()});
-  setSubmitted(true);
+  const key=choice+confidence;
+  if(request.current?.key!==key)request.current={key,id:crypto.randomUUID()};
+  setBusy(true);setError('');
+  try {
+   const saved=await studyRequest<AttemptResult>("attempt",{questionId:q.id,choice,confidence,requestId:request.current.id});
+   onAttempt(saved.attempt);
+   setResult(saved);
+  } catch(e){setError((e as Error).message);}
+  finally{locked.current=false;setBusy(false);}
  };
  return <article className="panel question-panel">
   <div className="question-meta"><span className="pill">{q.id}</span><span>PART {q.partId} · SECTION {String(q.sectionId).padStart(2,'0')} · {q.sectionTitle}</span></div>
   {q.partId===7&&<p className="question-source">{q.sourceSection}</p>}
   <h2 className="preserve-lines"><InlineText text={q.question}/></h2>
-  <fieldset disabled={submitted}><legend>답 하나를 골라 줘</legend>{q.options.map(o=><label className={`answer-option ${choice===o.number?'chosen':''}`} key={o.number}><input type="radio" name="answer" checked={choice===o.number} onChange={()=>setChoice(o.number)}/><span>{o.number}</span><span className="option-text"><InlineText text={o.text}/></span></label>)}</fieldset>
-  <fieldset disabled={submitted}><legend>얼마나 확신해?</legend><div className="actions">{confidences.map(c=><button key={c} aria-pressed={confidence===c} className={confidence===c?'active-chip':''} onClick={()=>setConfidence(c)}>{c}</button>)}</div></fieldset>
-  {!submitted?<button className="primary-button" disabled={!ready||choice===null||!confidence} onClick={submit}>답안 제출</button>:<div className="result" role="status"><h3>{choice===q.answer?'정답이야 ✓':'다시 확인해 봐'}</h3><p>내 답: {choice}번 · 정답: {q.answer}번</p><p className="preserve-lines"><InlineText text={q.options.find(o=>o.number===q.answer)!.text}/></p><h4>해설</h4><p className="preserve-lines"><InlineText text={q.explanation}/></p>
-   {q.references&&<div className="question-references"><h4>법령 근거 · 2026. 11. 30. 기준</h4><ul>{q.references.map(ref=><li key={ref.label}><a href={ref.url} target="_blank" rel="noreferrer">{ref.label}</a></li>)}</ul></div>}
-   <button onClick={()=>{locked.current=false;setSubmitted(false);setChoice(null);setConfidence('');}}>같은 문제 다시 풀기</button></div>}
+  <fieldset disabled={submitted||busy}><legend>답 하나를 골라 줘</legend>{q.options.map(o=><label className={`answer-option ${choice===o.number?'chosen':''}`} key={o.number}><input type="radio" name="answer" checked={choice===o.number} onChange={()=>setChoice(o.number)}/><span>{o.number}</span><span className="option-text"><InlineText text={o.text}/></span></label>)}</fieldset>
+  <fieldset disabled={submitted||busy}><legend>얼마나 확신해?</legend><div className="actions">{confidences.map(c=><button key={c} aria-pressed={confidence===c} className={confidence===c?'active-chip':''} onClick={()=>setConfidence(c)}>{c}</button>)}</div></fieldset>
+  {error&&<p role="alert">{error}</p>}
+  {!result?<button className="primary-button" disabled={!ready||busy||choice===null||!confidence} onClick={submit}>{busy?"채점 중…":"답안 제출"}</button>:<div className="result" role="status"><h3>{result.attempt.correct?'정답이야 ✓':'다시 확인해 봐'}</h3><p>내 답: {choice}번 · 정답: {result.feedback.answer}번</p><p className="preserve-lines"><InlineText text={q.options.find(o=>o.number===result.feedback.answer)!.text}/></p><h4>해설</h4><p className="preserve-lines"><InlineText text={result.feedback.explanation}/></p>
+   {result.feedback.references&&<div className="question-references"><h4>법령 근거 · 2026. 11. 30. 기준</h4><ul>{result.feedback.references.map(ref=><li key={ref.label}><a href={ref.url} target="_blank" rel="noreferrer">{ref.label}</a></li>)}</ul></div>}
+   <button onClick={()=>{request.current=null;setResult(null);setChoice(null);setConfidence('');}}>같은 문제 다시 풀기</button><AIPractice attemptId={result.attempt.id}/></div>}
   <aside className="question-concepts"><h3>연결된 개념학습</h3>{links.length?links.map(lesson=><button key={lesson!.sectionId} onClick={()=>onLesson(lesson!.sectionId)}>{lesson!.title} →</button>):<p>이 문제 번호가 적힌 개념 단원은 아직 없어.</p>}<small>문제의 SECTION에 해당하는 개념으로 연결했어.</small></aside>
  </article>;
 }
