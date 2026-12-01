@@ -68,3 +68,13 @@
 | Chromium · 로컬 테스트 계정 | 별도 기사 100문항 회차를 미응답으로 제출했다. 결과표에서 팀 등록 기준 순서대로 다섯 과목이 각각 0/20으로 표시됐다. 시험일을 입력하자 추천 목록에도 다섯 과목의 최근 점수 0점이 반영됐고, 저장 후 새로고침으로 계획을 다시 열었다. |
 
 파트별 문항 수는 위 회차의 관측값이다. 1과목은 PART 1·2·3에서 합계 20문항을 무작위로 추출한다. [팀 문제 등록 기준](../../../README.md#정보보안기사-문제-등록-기준)
+
+## 2026-12-02 전체 점검(PR #21 병합본 `7c52382`)
+
+| 관련 범위 | 환경 | 확인 결과 |
+| --- | --- | --- |
+| 전체 자동 검사 | 로컬, 별도 PostgreSQL, `MAIL_DEV_ECHO=1`, `ADMIN_EMAILS=admin@example.test` | `typecheck`, `test:content`, `test:questions`, `test:planner`, `test:daily`(XP·레벨·배지 포함), `test:dom`, `test:server`, `test:browser`, `test:community` 모두 통과 |
+| 빌드 | `next build` | 성공. 경고는 Node 내장 SQLite 실험 기능 안내 1건(동작 영향 없음) |
+| 의존성 | `npm audit --omit=dev` | 운영 의존성 취약점 0건 |
+| 문서 | `check_docs.py`, README·마일스톤 상대 링크 | 기능 49개·수용시험 24개, 깨진 링크 없음 |
+| XP·레벨·배지 | `tests/progress.cjs`, 헤드리스 Chromium 라이트·다크·390px | 계산 규칙과 배지 조건 일치, 화면 깨짐·콘솔 오류 없음 |

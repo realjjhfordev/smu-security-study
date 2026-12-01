@@ -10,8 +10,8 @@
 | 문서 | 내용 |
 | --- | --- |
 | [마일스톤](마일스톤.md) | 단계별 할 일과 진행 상태. 작업을 시작할 때 여기서 출발합니다 |
-| [요구사항 분석서](docs/capstone/README.md) | 필수 기능 33개·선택 기능 2개·추가 기능 13개, 비기능·데이터·업무 규칙과 수용시험 24개 |
-| [M10 추가 기능](docs/capstone/milestones/M10.md) | 이메일 인증, 학습 도구, 체험·다크 모드·PWA, 관리자 대시보드 |
+| [요구사항 분석서](docs/capstone/README.md) | 필수 기능 33개·선택 기능 2개·추가 기능 14개, 비기능·데이터·업무 규칙과 수용시험 24개 |
+| [M10 추가 기능](docs/capstone/milestones/M10.md) | 이메일 인증, 학습 도구, XP·레벨·배지, 체험·다크 모드·PWA, 관리자 대시보드 |
 | [기능 색인](docs/capstone/requirements/INDEX.md) | 기능별 담당자와 현재 구현 상태 |
 | [시험 색인](docs/capstone/tests/INDEX.md) | 수용시험 절차와 공통 준비 |
 | [AI 작업 안내](docs/capstone/AI-작업안내.md) | Claude·Codex 등에 작업을 맡길 때 읽힐 규칙 |
@@ -33,7 +33,7 @@
 | 개념학습 | 7 PART · 42 SECTION 개념요약, 검색·필터, 관련 문제 연결, 학습 완료 표시, 보안 용어 52개 뜻 보기 |
 | 문제풀이 | 703문항 서버 채점, 확신도, 해설·법령 근거, 북마크, 문제 오류 신고, 비회원 체험 5문제 |
 | 복습·분석 | 첫 풀이 정답률, 복습 목록, 단원별 약점 지도, 오답노트 인쇄·PDF |
-| 대시보드 | 오늘의 문제 3개, 연속 학습일, 시험 D-day, 학습 통계 |
+| 대시보드 | 오늘의 문제 3개, 연속 학습일, 시험 D-day, 학습 통계, XP·레벨·배지 14종(본인만 표시) |
 | AI 학습 | Gemini 추가 해설과 보완문제 생성·채점 |
 | 시험 준비 | 학습 일정 추천 캘린더, 랜덤 모의고사 |
 | 함께 공부 | 1:1 도전장, 정보공유 게시판·댓글, 스터디그룹·채팅 |
@@ -57,7 +57,9 @@
 
 ## 현재 상태
 
-2026-12-01 기준 PR #18까지 main에 병합했습니다. Vercel 운영 주소에서 과목별 20문항 출제와 최근 모의고사 성적을 이용한 추천 안내를 확인했습니다. 로컬 운영 빌드에서 직접 제출한 회차의 배정·채점 결과는 [검증 기록](docs/capstone/working/quality-results.md#정보보안기사-과목-분류-재검증)에 있습니다.
+2026-12-02 기준 PR #21(XP·레벨·배지)까지 main에 병합했고, 전체 자동 검사 9종·문서 검사·운영 의존성 취약점 검사를 통과했습니다. 결과는 [검증 기록](docs/capstone/working/quality-results.md)의 '2026-12-02 전체 점검'에 있습니다.
+
+이전 기록: 2026-12-01 기준 PR #18까지 main에 병합했습니다. Vercel 운영 주소에서 과목별 20문항 출제와 최근 모의고사 성적을 이용한 추천 안내를 확인했습니다. 로컬 운영 빌드에서 직접 제출한 회차의 배정·채점 결과는 [검증 기록](docs/capstone/working/quality-results.md#정보보안기사-과목-분류-재검증)에 있습니다.
 
 그 이전 PR #12 병합본에서는 운영에서 가입·로그인·서버 채점·재로그인 후 기록 유지·Gemini 추가 해설을 확인했습니다.
 
@@ -93,7 +95,7 @@ npm run dev        # http://localhost:3000
 | `npm run test:content` | 개념 자료 검사 |
 | `npm run test:questions` | 문제 자료 검사(번호 중복, 보기 4개, 정답 범위, 개념 연결) |
 | `npm run test:planner` | 추천 범위·시간·복습 간격 검사 |
-| `npm run test:daily` | 오늘의 문제·연속 학습·D-day·용어 매칭·비밀번호 규칙 검사 |
+| `npm run test:daily` | 오늘의 문제·연속 학습·D-day·용어 매칭·비밀번호 규칙, XP·레벨·배지 계산 검사 |
 | `npm run test:dom` | React 화면 동작 검사(jsdom, 703문항 제출 포함) |
 | `npm run test:server -- http://127.0.0.1:3002` | 실행 중인 앱의 인증번호·재설정·계정·채점·권한·관리자·일정·커뮤니티 통합 검사 |
 | `npm run test:community` | 별도 로컬 DB에서 두 계정으로 게시판·채팅·도전장·관리자 흐름 검사 |
@@ -139,7 +141,7 @@ BASE_URL=http://127.0.0.1:3002 npm run test:browser
 | `src/components/HeaderAuth.tsx` | 로그인 상태 헤더, 다크 모드 전환, 서비스 워커 등록 |
 | `src/app/api/study/route.ts` | 모든 서버 기능(인증·채점·기록·관리자) |
 | `src/lib/server/mail.ts` | 인증번호 메일 발송(Gmail SMTP·Resend) |
-| `src/lib/daily.ts`, `src/lib/password-strength.ts`, `src/lib/preview.ts` | 오늘의 문제·연속 학습, 비밀번호 규칙, 체험 문제 목록 |
+| `src/lib/daily.ts`, `src/lib/password-strength.ts`, `src/lib/preview.ts`, `src/lib/progress.ts` | 오늘의 문제·연속 학습, 비밀번호 규칙, 체험 문제 목록, XP·레벨·배지 |
 | `src/content/glossary.ts` | 보안 용어 사전 |
 | `src/components/LessonContent.tsx` | 개념요약 본문 |
 | `src/content/curriculum.ts` | PART·SECTION 목차 |
