@@ -2,9 +2,10 @@ import type { Lesson } from "@/content/lessons/types";
 import { useEffect } from "react";
 
 import InlineText from './InlineText';
-import {questionById} from '@/lib/question-bank';
+import {useCatalog} from './Catalog';
 
 export default function LessonContent({ lesson, onQuestion }: { lesson: Lesson; onQuestion?: (id:string)=>void }) {
+  const {questionById}=useCatalog();
   const headingId = (index: number) => `section-${lesson.sectionId}-heading-${index}`;
   useEffect(() => {
     const target = document.getElementById(window.location.hash.slice(1));

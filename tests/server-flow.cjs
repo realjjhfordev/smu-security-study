@@ -1,0 +1,115 @@
+const assert = require("node:assert/strict");
+const {randomUUID} = require("node:crypto");
+const {questionById} = require("../.test-build/lib/question-bank");
+
+const origin=process.argv[2]??"http://127.0.0.1:3002";
+const runId=randomUUID().slice(0,8);
+let activeCookie="";
+async function request(action,data={},cookie=activeCookie,status=200){
+  const response=await fetch(origin+"/api/study",{
+    method:"POST",headers:{"Content-Type":"application/json",Origin:origin,Cookie:cookie},
+    body:JSON.stringify({action,data}),
+  });
+  const value=await response.json();
+  assert.equal(response.status,status,`${action}: ${JSON.stringify(value).slice(0,300)}`);
+  return {value,cookie:response.headers.get("set-cookie")?.split(";")[0]};
+}
+async function account(name){
+  const email=`${name}-${runId}@example.test`, password="Passphrase-test-123!";
+  await request("signup",{email,nickname:name,password,confirmation:password},"");
+  await request("signup",{email,nickname:name,password,confirmation:password},"",409);
+  const {cookie}=await request("login",{email,password},"");
+  assert.ok(cookie);
+  return {cookie,email,password};
+}
+(async()=>{
+  await request("attempt",{},"",401);
+  const a=await account("사용자A"), b=await account("사용자B"), c=await account("사용자C");
+  activeCookie=a.cookie;
+  await request("login",{email:a.email,password:"invalid"},"",401);
+  const source=questionById.get("Q001"), data={questionId:source.id,choice:source.answer%4+1,confidence:"헷갈려요",requestId:randomUUID()};
+  const {value:graded}=await request("attempt",data);
+  assert.equal(graded.attempt.correct,false);
+  assert.equal(graded.feedback.answer,source.answer);
+  await request("attempt",data);
+  await request("attempt",{...data,choice:source.answer},a.cookie,409);
+  await request("completed",{section:1,done:true});
+  const other=(await request("profile",{},b.cookie)).value;
+  assert.equal(other.attempts.length,0);
+  assert.equal(other.completed.length,0);
+  await request("ai.generate",{attemptId:data.requestId,kind:"explain"},b.cookie,404);
+  if(!process.env.GEMINI_API_KEY||!process.env.STUDY_AI_MODEL)await request("ai.generate",{attemptId:data.requestId,kind:"explain"},a.cookie,503);
+  await request("logout");
+  assert.equal((await request("profile")).value.user,null);
+  activeCookie=(await request("login",{email:a.email,password:a.password},"")).cookie;
+  assert.equal((await request("profile")).value.attempts.length,1);
+  assert.deepEqual((await request("profile")).value.completed,[1]);
+
+  const exam=(await request("exam.new",{industrial:true,count:5})).value;
+  assert.equal(new Set(exam.ids).size,5);
+  assert.equal(exam.results,undefined);
+  await request("exam.change",{id:exam.id,type:"submit"},b.cookie,404);
+  for(let i=0;i<4;i++){
+    const answer=questionById.get(exam.ids[i]).answer;
+    await request("exam.change",{id:exam.id,type:"answer",index:i,choice:i<3?answer:answer%4+1});
+  }
+  const submitted=(await request("exam.change",{id:exam.id,type:"submit"})).value;
+  assert.equal(submitted.correct,3);
+  assert.equal(submitted.results.length,5);
+  assert.deepEqual((await request("exam.change",{id:exam.id,type:"submit"})).value,submitted);
+  assert.equal((await request("exam.list",{},b.cookie)).value.length,0);
+
+  const now=Date.now()+9*3600000;
+  const date=offset=>new Date(now+offset*86400000).toISOString().slice(0,10);
+  const config={industrial:false,goal:2,exam:date(14),minutes:60,days:[0,1,2,3,4,5,6],included:[],excluded:[],target:95};
+  const plan=(await request("plan.save",{config})).value;
+  const first=plan.days[0], task=first.tasks[0];
+  assert.ok(plan.days.every(day=>day.minutes<=config.minutes&&day.date<config.exam));
+  const key=(task.kind+": "+("count" in task?`${task.count}문항 모의고사`:task.kind==="concept"?task.title:`${task.id} · ${task.title}`)).slice(0,80);
+  await request("plan.done",{date:first.date,task:key,done:true});
+  const changed=(await request("plan.save",{config:{...config,excluded:[first.date]}})).value;
+  assert.ok(changed.done[first.date].includes(key));
+  assert.ok(!changed.days.some(day=>day.date===first.date));
+  assert.equal((await request("plan.get",{},b.cookie)).value,null);
+
+  const post=(await request("post.new",{title:"질문",body:"본문"})).value;
+  assert.ok((await request("posts",{},"")).value.some(entry=>entry.id===post.id));
+  await request("post.delete",{id:post.id},b.cookie,403);
+  await request("post.comment",{id:post.id,body:"댓글"},b.cookie);
+  const edited=(await request("post.edit",{id:post.id,updated:post.updated,title:"수정",body:"내용"})).value;
+  assert.equal(edited.comments[0].author,"사용자B");
+  await request("post.delete",{id:post.id});
+
+  const challengeData={requestId:randomUUID()};
+  const challenge=(await request("challenge.new",challengeData)).value;
+  assert.deepEqual((await request("challenge.new",challengeData)).value.ids,challenge.ids);
+  assert.equal(challenge.invite,undefined);
+  const challengeSubmit=async(cookie,correct)=>{
+    for(let i=0;i<5;i++){
+      const answer=questionById.get(challenge.ids[i]).answer;
+      await request("challenge.answer",{id:challenge.id,index:i,choice:i<correct?answer:answer%4+1,confidence:"확실해요"},cookie);
+    }
+    return (await request("challenge.submit",{id:challenge.id},cookie)).value;
+  };
+  const firstSubmission=await challengeSubmit(activeCookie,3);
+  assert.ok(firstSubmission.invite);
+  assert.equal(firstSubmission.results,undefined);
+  assert.equal(firstSubmission.scores,undefined);
+  await request("challenge.join",{invite:firstSubmission.invite},activeCookie,409);
+  assert.deepEqual((await request("challenge.join",{invite:firstSubmission.invite},b.cookie)).value.ids,challenge.ids);
+  await request("challenge.join",{invite:firstSubmission.invite},c.cookie,409);
+  assert.equal((await request("challenge.list",{},c.cookie)).value.length,0);
+  assert.deepEqual((await challengeSubmit(b.cookie,2)).scores,[60,40]);
+  await request("challenge.answer",{id:challenge.id,index:0,choice:1},activeCookie,409);
+  assert.deepEqual((await request("challenge.list")).value[0].scores,[60,40]);
+
+  const groupName="그룹 "+runId;
+  await request("group.new",{name:groupName});
+  const group=(await request("group.list")).value.find(value=>value.name===groupName);
+  await request("group.chat",{id:group.id,body:"메시지"},activeCookie);
+  assert.equal((await request("group.list",{},b.cookie)).value.find(value=>value.id===group.id).messages,undefined);
+  await request("group.chat",{id:group.id,body:"메시지"},b.cookie,403);
+  await request("group.join",{id:group.id},b.cookie);
+  assert.equal((await request("group.list",{},b.cookie)).value.find(value=>value.id===group.id).messages.length,1);
+  console.log("PASS: accounts, server grading, isolation, mock results, plan history, board, challenge, and group access");
+})().catch(error=>{console.error(error);process.exitCode=1;});

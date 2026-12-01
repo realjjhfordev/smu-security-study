@@ -1,4 +1,4 @@
 import type { Metadata } from "next";
-import AuthMockup from "@/components/AuthMockup";
+import AuthForm from "@/components/AuthForm";
 export const metadata: Metadata = { title: "회원가입" };
-export default function SignupPage() { return <AuthMockup key="signup" mode="signup"/>; }
+export default function SignupPage() { return <AuthForm key="signup" mode="signup"/>; }
