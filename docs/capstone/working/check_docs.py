@@ -10,7 +10,7 @@ for p in files:
         target=target.split('#')[0]
         if not (p.parent/target).resolve().is_file(): errors.append(f'{p}: broken link {target}')
 req=list((root/'docs/capstone/requirements').glob('*/*.md'))
-if len(req)!=35: errors.append(f'expected 35 requirements, found {len(req)}')
+if len(req)!=48: errors.append(f'expected 48 requirements, found {len(req)}')
 tests=list((root/'docs/capstone/tests').glob('AT-*.md'))
 if len(tests)!=24: errors.append(f'expected 24 tests, found {len(tests)}')
 for p in req:

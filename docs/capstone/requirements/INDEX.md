@@ -41,3 +41,23 @@
 | [FR-MOCK-02](mock/FR-MOCK-02.md) | 모의고사 풀이·일괄 채점과 결과 조회 | 팀에서 배정 | [M09](../milestones/M09.md) | 구현 · 로컬 모의고사 통합 검사 확인 |
 | [FR-COM-05](com/FR-COM-05.md) | 스터디그룹 만들기와 참여(C) | 팀에서 배정 | [M06](../milestones/M06.md) | 선택 기능 구현 · 로컬 그룹 권한 검사 확인 |
 | [FR-COM-06](com/FR-COM-06.md) | 스터디그룹 채팅(C) | 팀에서 배정 | [M06](../milestones/M06.md) | 선택 기능 구현 · 로컬 그룹 권한 검사 확인 |
+
+## 추가 기능(2026-12-01)
+
+교수 피드백 범위 밖에서 팀이 추가한 기능이다. [M10](../milestones/M10.md)에서 관리한다. 상태 근거는 [검증 기록](../working/quality-results.md)에 있다.
+
+| ID | 기능 | 담당 | 작업 단계 | 현재 상태 |
+| --- | --- | --- | --- | --- |
+| [FR-AUTH-05](auth/FR-AUTH-05.md) | 이메일 인증번호 가입 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 · 운영 SMTP 발송 확인 대기 |
+| [FR-AUTH-06](auth/FR-AUTH-06.md) | 비밀번호 재설정 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 확인 |
+| [FR-AUTH-07](auth/FR-AUTH-07.md) | 로그인 시도 제한과 비밀번호 강도 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 확인 |
+| [FR-REV-04](rev/FR-REV-04.md) | 문제 북마크 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 확인 |
+| [FR-REV-05](rev/FR-REV-05.md) | 오답노트 인쇄·PDF | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · PDF 출력 확인 |
+| [FR-REV-06](rev/FR-REV-06.md) | 단원별 약점 지도 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 화면 확인 |
+| [FR-REV-07](rev/FR-REV-07.md) | 오늘의 문제·연속 학습·시험 D-day | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 단위 검사 확인 |
+| [FR-LRN-05](lrn/FR-LRN-05.md) | 보안 용어 사전과 통합 검색 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 용어 설명 검수 대기 |
+| [FR-QST-05](qst/FR-QST-05.md) | 문제 오류 신고 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 확인 |
+| [FR-QST-06](qst/FR-QST-06.md) | 비회원 체험 문제 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 확인 |
+| [FR-SYS-03](sys/FR-SYS-03.md) | 다크 모드와 로딩 표시 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 헤드리스 화면 확인 |
+| [FR-SYS-04](sys/FR-SYS-04.md) | 앱 설치(PWA)와 링크 미리보기 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 운영 응답 확인 · 실기기 대기 |
+| [FR-ADM-01](adm/FR-ADM-01.md) | 관리자 운영 대시보드 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 권한 검사 확인 |

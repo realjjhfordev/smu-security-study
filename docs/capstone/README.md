@@ -1,7 +1,7 @@
 # 요구사항과 실작업 문서
 
 원본: `smu-security-study-requirements.docx` 0.9(2026-11-12).
-현재 Markdown 버전은 **0.9.4(2026-12-01)**이다. 필수 기능 33개, 선택 기능 2개, 수용시험 24개를 관리한다. PR #12에서 통합 프로토타입을 병합했으며 Vercel 운영에서 계정·채점·기록 유지·Gemini 추가 해설을 확인했다. 구현 상태는 [기능 색인](requirements/INDEX.md), 검증 결과와 남은 항목은 [공용 검증 기록](working/quality-results.md)에서 확인한다.
+현재 Markdown 버전은 **0.10.0(2026-12-01)**이다. 필수 기능 33개, 선택 기능 2개, 추가 기능 13개, 수용시험 24개를 관리한다. PR #12에서 통합 프로토타입을 병합했으며 Vercel 운영에서 계정·채점·기록 유지·Gemini 추가 해설을 확인했다. 구현 상태는 [기능 색인](requirements/INDEX.md), 검증 결과와 남은 항목은 [공용 검증 기록](working/quality-results.md)에서 확인한다.
 
 ## 프로젝트에 넣기
 
@@ -26,6 +26,7 @@
 | 정책 확정하기 | [미확정 정책](common/decisions.md) |
 | 무엇부터 할지 정하기 | [우선순위 등급](common/scope.md) |
 | 교수 피드백 추가 기능 | [학습 일정관리](milestones/M08.md), [랜덤 모의고사](milestones/M09.md), [커뮤니티](milestones/M06.md) |
+| 보안 강화·학습 도구·관리자 | [M10 추가 기능](milestones/M10.md) |
 | 개발 환경·연결 형식 기록하기 | [환경 기록](working/setup.md), [연결 규격](working/contracts.md) |
 | 문서 변경 기록 | [변경 이력](CHANGELOG.md) |
 

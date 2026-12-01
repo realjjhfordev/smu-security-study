@@ -10,7 +10,8 @@
 | 문서 | 내용 |
 | --- | --- |
 | [마일스톤](마일스톤.md) | 단계별 할 일과 진행 상태. 작업을 시작할 때 여기서 출발합니다 |
-| [요구사항 분석서](docs/capstone/README.md) | 필수 기능 33개·선택 기능 2개, 비기능·데이터·업무 규칙과 수용시험 24개 |
+| [요구사항 분석서](docs/capstone/README.md) | 필수 기능 33개·선택 기능 2개·추가 기능 13개, 비기능·데이터·업무 규칙과 수용시험 24개 |
+| [M10 추가 기능](docs/capstone/milestones/M10.md) | 이메일 인증, 학습 도구, 체험·다크 모드·PWA, 관리자 대시보드 |
 | [기능 색인](docs/capstone/requirements/INDEX.md) | 기능별 담당자와 현재 구현 상태 |
 | [시험 색인](docs/capstone/tests/INDEX.md) | 수용시험 절차와 공통 준비 |
 | [AI 작업 안내](docs/capstone/AI-작업안내.md) | Claude·Codex 등에 작업을 맡길 때 읽힐 규칙 |
@@ -25,11 +26,28 @@
 | 모의고사 · 필수 | 단원별 문제은행에서 사용자가 지정한 수만큼 무작위로 뽑아 한 번에 풀고 제출·채점합니다. [랜덤 모의고사](docs/capstone/milestones/M09.md) |
 | 커뮤니티 | 정보공유 게시판과 댓글은 필수입니다. 스터디그룹 만들기·참여와 그룹 채팅은 시간이 허용될 때 추가합니다. [커뮤니티](docs/capstone/milestones/M06.md) |
 
+## 주요 기능
+
+| 영역 | 기능 |
+| --- | --- |
+| 개념학습 | 7 PART · 42 SECTION 개념요약, 검색·필터, 관련 문제 연결, 학습 완료 표시, 보안 용어 52개 뜻 보기 |
+| 문제풀이 | 703문항 서버 채점, 확신도, 해설·법령 근거, 북마크, 문제 오류 신고, 비회원 체험 5문제 |
+| 복습·분석 | 첫 풀이 정답률, 복습 목록, 단원별 약점 지도, 오답노트 인쇄·PDF |
+| 대시보드 | 오늘의 문제 3개, 연속 학습일, 시험 D-day, 학습 통계 |
+| AI 학습 | Gemini 추가 해설과 보완문제 생성·채점 |
+| 시험 준비 | 학습 일정 추천 캘린더, 랜덤 모의고사 |
+| 함께 공부 | 1:1 도전장, 정보공유 게시판·댓글, 스터디그룹·채팅 |
+| 계정·보안 | 이메일 인증번호 가입, 비밀번호 재설정, 로그인 시도 제한, 비밀번호 강도 검사, 세션 쿠키(HttpOnly·SameSite) |
+| 사용성 | `Ctrl+K` 통합 검색, 다크 모드, 로딩 스켈레톤, 홈 화면 설치(PWA), 링크 미리보기 |
+| 운영 | 관리자 대시보드: 가입·학습 통계, 정답률 낮은 문제, 신고 처리 |
+
 ## 현재 상태
 
-2026-12-01 기준 GitHub PR #12 병합본이 Vercel 운영에 배포됐습니다. 운영에서 가입·로그인·서버 채점·재로그인 후 기록 유지·Gemini 추가 해설을 확인했습니다. 다른 기능의 검증 범위는 [검증 기록](docs/capstone/working/quality-results.md)에 있습니다.
+2026-12-01 기준 PR #15(추가 기능 13개)까지 main에 병합해 Vercel 운영에 배포했습니다. 추가 기능의 검증 결과는 [검증 기록](docs/capstone/working/quality-results.md)의 '추가 기능 검증'에 있습니다.
 
-공개 개념·게시판을 둘러보고, 가입 후 일반 문제·모의고사·도전장을 서버에서 채점할 수 있습니다. 계정별 풀이·학습 완료·일정과 게시글·댓글·그룹 채팅은 운영 환경의 Neon PostgreSQL에 저장됩니다. 로컬 실행에서는 SQLite를 사용할 수 있습니다. 기존 게스트 기록은 브라우저에 남겨 두며 새 계정에는 자동으로 가져오지 않습니다.
+그 이전 PR #12 병합본에서는 운영에서 가입·로그인·서버 채점·재로그인 후 기록 유지·Gemini 추가 해설을 확인했습니다.
+
+공개 개념·게시판과 체험 문제 5개는 로그인 없이 볼 수 있고, 가입 후 일반 문제·모의고사·도전장을 서버에서 채점할 수 있습니다. 계정별 풀이·학습 완료·일정과 게시글·댓글·그룹 채팅은 운영 환경의 Neon PostgreSQL에 저장됩니다. 로컬 실행에서는 SQLite를 사용할 수 있습니다. 기존 게스트 기록은 브라우저에 남겨 두며 새 계정에는 자동으로 가져오지 않습니다.
 
 시험 일정은 문제은행 PART 분류를 바탕으로 추천합니다. 시험일에 적용되는 공식 출제기준과 42개 단원의 전체 매핑은 검토가 필요합니다. 추가 해설과 보완문제는 아래 AI 환경 변수를 설정했을 때 생성됩니다.
 
@@ -61,7 +79,10 @@ npm run dev        # http://localhost:3000
 | `npm run test:content` | 개념 자료 검사 |
 | `npm run test:questions` | 문제 자료 검사(번호 중복, 보기 4개, 정답 범위, 개념 연결) |
 | `npm run test:planner` | 추천 범위·시간·복습 간격 검사 |
-| `npm run test:server -- http://127.0.0.1:3002` | 실행 중인 앱의 계정·채점·권한·일정·커뮤니티 통합 검사 |
+| `npm run test:daily` | 오늘의 문제·연속 학습·D-day·용어 매칭·비밀번호 규칙 검사 |
+| `npm run test:dom` | React 화면 동작 검사(jsdom, 703문항 제출 포함) |
+| `npm run test:server -- http://127.0.0.1:3002` | 실행 중인 앱의 인증번호·재설정·계정·채점·권한·관리자·일정·커뮤니티 통합 검사 |
+| `npm run test:browser` | 실행 중인 앱을 Playwright로 여는 화면 검사(`BASE_URL` 지정) |
 | `npm run build` | 운영 빌드 |
 
 Windows PowerShell에서 npm 실행 정책 오류가 나면 `npm.cmd`를 사용합니다. 자세한 환경 기록은 [공용 환경 기록](docs/capstone/working/setup.md)에 있습니다.
@@ -70,35 +91,47 @@ Windows PowerShell에서 npm 실행 정책 오류가 나면 `npm.cmd`를 사용�
 
 - 로컬 개발에서는 기본 DB로 `.study-data/study.sqlite`를 사용합니다. `STUDY_DB_PATH`에 다른 경로를 지정할 수 있습니다. 파일은 첫 서버 요청에서 생성됩니다.
 - **Vercel 운영 배포**는 연결된 Neon의 `POSTGRES_URL`을 사용합니다. `DATABASE_URL`도 지원합니다. 변수는 Production에 적용하고 Node.js 24를 선택하세요. 첫 요청에서 필요한 테이블을 만듭니다. 로컬 SQLite에 저장된 기록은 별도로 유지됩니다. 운영에서 AI 학습을 쓰려면 `GEMINI_API_KEY`와 `STUDY_AI_MODEL`도 Vercel의 Production에 등록하세요.
+- **인증번호 메일**은 무료 Gmail SMTP로 보냅니다. Gmail에서 2단계 인증을 켜고 [앱 비밀번호](https://myaccount.google.com/apppasswords)를 만든 뒤, Vercel의 Production·Preview에 `SMTP_USER`(Gmail 주소)와 `SMTP_PASS`(16자리 앱 비밀번호)를 등록하세요. 하루 약 500통까지 보낼 수 있습니다. 둘 다 없으면 `RESEND_API_KEY`를 쓰고, 그것도 없으면 로컬에서는 서버 콘솔에 인증번호를 출력합니다.
+- **관리자**는 `ADMIN_EMAILS`에 쉼표로 적은 이메일 계정입니다. 해당 계정으로 로그인하면 사이드바에 '관리자' 메뉴가 생깁니다.
 - Gemini AI는 선택 설정입니다. [Google AI Studio](https://aistudio.google.com/app/apikey)에서 API 키를 발급받고, [Gemini API 가격표](https://ai.google.dev/gemini-api/docs/pricing)와 프로젝트 한도에서 **무료 티어를 지원하는 모델**을 확인하세요. 비용을 피하려면 무료 프로젝트에서 결제를 활성화하지 마세요. [무료 티어 제한](https://ai.google.dev/gemini-api/docs/rate-limits)은 모델·프로젝트에 따라 달라집니다.
 - 저장소 루트의 `.env.local` 또는 서버 환경 설정에 `GEMINI_API_KEY`와 `STUDY_AI_MODEL`을 설정하고 서버를 재시작하세요. 모델 값에는 `models/` 접두사 없이 모델 ID만 넣으세요. 키는 서버에서만 사용합니다. 호스팅 환경에서 외부 요청을 제한하는 경우 `generativelanguage.googleapis.com`으로 HTTPS 요청이 허용되어야 합니다.
 - 설정 후 로그인해서 문제를 한 번 제출하고 **추가 해설** 또는 **보완문제 생성**을 누르세요. 키가 없거나 Gemini 한도에 도달해도 기본 채점과 해설을 사용할 수 있습니다.
-- 통합 시험은 계정과 기록을 생성하므로 별도 DB로 실행하세요.
+- 통합 시험은 계정과 기록을 생성하므로 별도 DB로 실행하세요. 시험 서버에는 인증번호를 응답에 돌려주는 `MAIL_DEV_ECHO=1`(Vercel에서는 무시)과 관리자 검사용 `ADMIN_EMAILS=admin@example.test`를 줍니다.
 
 ```sh
 npm run build
-STUDY_DB_PATH=/tmp/smu-integration.sqlite npm run start -- --port 3002
+STUDY_DB_PATH=/tmp/smu-integration.sqlite MAIL_DEV_ECHO=1 ADMIN_EMAILS=admin@example.test npm run start -- --port 3002
 # 다른 터미널
 npm run test:server -- http://127.0.0.1:3002
+BASE_URL=http://127.0.0.1:3002 npm run test:browser
 ```
 
-프로토타입 초기값은 이메일 확인 없이 이메일·비밀번호 가입, 7일 세션, 한국 날짜 기준 AI 계정당 10회·서비스 전체 100회입니다. AI 한도와 이메일 확인은 운영 정책에 맞게 검토하세요.
+현재 정책: 이메일 인증번호 가입(10분 유효·5회 오답 무효·60초 재전송), 비밀번호 8자 이상·'보통' 강도 이상, 로그인 시도 이메일별 15분 10회·IP별 15분 30회, 7일 세션, 한국 날짜 기준 AI 계정당 10회·서비스 전체 100회, 문제 신고 계정당 하루 10건. 결정 이력은 [D01·D02·D11](docs/capstone/common/decisions.md)에 있습니다.
 
 ## 주요 파일
 
 | 경로 | 내용 |
 | --- | --- |
 | `src/components/StudyApp.tsx` | 메뉴·대시보드·복습 등 전체 화면 |
-| `src/components/QuestionPractice.tsx` | 문제 검색과 풀이 |
+| `src/components/QuestionPractice.tsx` | 문제 검색과 풀이, 북마크·신고, 체험 모드 |
+| `src/components/StudyTools.tsx` | 오늘의 문제·D-day, 약점 지도, 북마크, 오답노트, 신고, 통합 검색 |
+| `src/components/AdminPanel.tsx` | 관리자 대시보드 |
+| `src/components/AuthForm.tsx` | 가입·로그인·비밀번호 재설정과 인증번호·강도 표시 |
+| `src/components/HeaderAuth.tsx` | 로그인 상태 헤더, 다크 모드 전환, 서비스 워커 등록 |
+| `src/app/api/study/route.ts` | 모든 서버 기능(인증·채점·기록·관리자) |
+| `src/lib/server/mail.ts` | 인증번호 메일 발송(Gmail SMTP·Resend) |
+| `src/lib/daily.ts`, `src/lib/password-strength.ts`, `src/lib/preview.ts` | 오늘의 문제·연속 학습, 비밀번호 규칙, 체험 문제 목록 |
+| `src/content/glossary.ts` | 보안 용어 사전 |
 | `src/components/LessonContent.tsx` | 개념요약 본문 |
 | `src/content/curriculum.ts` | PART·SECTION 목차 |
 | `src/content/lessons/` | 단원별 개념요약 |
 | `src/content/questions.ts` | 전체 문제은행과 PART 1~6 문항 |
 | `src/content/part7-questions.ts` | PART 7 정보보호론 변형 176문항과 법령 근거 |
-| `tests/` | 자료 검사 스크립트 |
+| `tests/` | 자료·단위·화면·서버 통합 검사 스크립트 |
+| `public/sw.js`, `src/app/manifest.ts`, `public/og.png` | PWA 오프라인 지원, 앱 설치 정보, 링크 미리보기 이미지 |
 
 ## 규칙
 
 - `main`에 직접 올리지 않고 개인 브랜치에서 작업한 뒤 PR로 합칩니다.
-- 비밀번호, 인증 코드, API 키, `.env` 파일은 Git에 올리지 않습니다.
+- 비밀번호, 인증 코드, API 키, Gmail 앱 비밀번호, `.env` 파일은 Git에 올리지 않습니다.
 - 작업을 끝내면 해당 기능 파일의 수용 기준 판정과 마일스톤 작업 기록을 갱신합니다.
