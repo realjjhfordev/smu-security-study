@@ -1,6 +1,6 @@
 import type {Exam} from "./study-types";
 
-export const subjectNames = ["정보보안 일반", "시스템 보안", "네트워크 보안", "애플리케이션 보안", "정보보호 관리 및 법규"];
+export const subjectNames = ["정보보안 일반", "시스템 보안", "네트워크 보안", "애플리케이션 보안", "정보보안관리 및 법규"];
 export const subjectOf = (part:number) => Math.max(0, part - 3);
 export const subjectCount = (industrial:boolean) => industrial ? 4 : 5;
 export const questionsPerSubject = 20;

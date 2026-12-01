@@ -86,10 +86,17 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:3211';
  await page.getByRole('button',{name:'전체 답안 제출'}).click();
  await page.getByRole('button',{name:'제출 확정'}).click();
  await page.getByText('합격 기준 미달',{exact:true}).waitFor();
- assert.equal(await page.locator('.subject-bars li').count(),5);
+ const subjects=['정보보안 일반','시스템 보안','네트워크 보안','애플리케이션 보안','정보보안관리 및 법규'];
+ assert.deepEqual(await page.locator('.subject-bars li > span:first-child').allTextContents(),subjects);
+ assert.deepEqual(await page.locator('.subject-bars li > small').allTextContents(),subjects.map(()=>'0/20'));
  await menu.getByRole('button',{name:'시험 일정',exact:true}).click();
  const examDate=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
  await page.getByLabel('나의 필기시험일').fill(examDate);
+ const ranking=page.locator('details').filter({has:page.getByText('과목별 추천 우선순위',{exact:true})});
+ await ranking.locator('summary').click();
+ for (const subject of subjects) {
+   await ranking.getByRole('listitem').filter({hasText:subject+' · 입력 0점'}).waitFor();
+ }
  await page.getByRole('button',{name:'학습 계획 저장'}).click();
  await page.getByText('계정에 학습 계획을 저장했어요.').waitFor();
  await page.reload();

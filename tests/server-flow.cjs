@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const {randomUUID} = require("node:crypto");
 const {questionById} = require("../.test-build/lib/question-bank");
-const {examVerdict, subjectOf} = require("../.test-build/lib/exam");
+const {examVerdict} = require("../.test-build/lib/exam");
 
 const origin=process.argv[2]??"http://127.0.0.1:3002";
 const runId=randomUUID().slice(0,8);
@@ -130,12 +130,20 @@ async function adminChecks(userCookie){
     const count=industrial?80:100;
     const full=(await request("exam.new",{industrial,count})).value;
     assert.equal(new Set(full.ids).size,count);
+    // The registration guide is the independent reference for grading.
+    const subjectByPart=[0,0,0,1,2,3,4];
     const totals=Array(count/20).fill(0);
-    for (const id of full.ids) totals[subjectOf(questionById.get(id).partId)]++;
+    for (const [index,id] of full.ids.entries()) {
+      const question=questionById.get(id);
+      const subject=subjectByPart[question.partId-1];
+      totals[subject]++;
+      // Answer all first-subject questions across PART 1–3.
+      if (subject===0) await request("exam.change",{id:full.id,type:"answer",index,choice:question.answer});
+    }
     assert.deepEqual(totals,Array(count/20).fill(20));
     const scored=(await request("exam.change",{id:full.id,type:"submit"})).value;
     assert.equal(examVerdict(scored),"fail");
-    assert.equal(scored.subjects.length,count/20);
+    assert.deepEqual(scored.subjects,totals.map((total,subject)=>({subject,total,correct:subject===0?20:0})));
   }
   const exam=(await request("exam.new",{industrial:true,count:5})).value;
   assert.equal(new Set(exam.ids).size,5);
