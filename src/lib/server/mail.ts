@@ -1,9 +1,26 @@
-// Sends transactional mail through Resend. Without RESEND_API_KEY (local development) the
-// message is printed to the server console instead, so the flow can be tried without a key.
+import nodemailer, {type Transporter} from "nodemailer";
+
+// Sends transactional mail. Order of preference:
+//   1. SMTP (free: Gmail + app password) when SMTP_USER and SMTP_PASS are set
+//   2. Resend when RESEND_API_KEY is set (free sender only reaches the Resend account owner)
+//   3. Local development: print the message to the server console
+let transport:Transporter|undefined;
 export async function sendMail(to:string, subject:string, text:string, html:string) {
+  const smtpUser = process.env.SMTP_USER?.trim(), smtpPass = process.env.SMTP_PASS?.replace(/\s+/g,"");
+  if (smtpUser && smtpPass) {
+    transport ??= nodemailer.createTransport({
+      host:process.env.SMTP_HOST?.trim() || "smtp.gmail.com",
+      port:Number(process.env.SMTP_PORT || 465),
+      secure:Number(process.env.SMTP_PORT || 465)===465,
+      auth:{user:smtpUser, pass:smtpPass},
+      connectionTimeout:10000, greetingTimeout:10000, socketTimeout:15000,
+    });
+    await transport.sendMail({from:{name:"상명 보안 스터디",address:smtpUser}, to, subject, text, html});
+    return;
+  }
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) {
-    if (process.env.VERCEL) throw new Error("RESEND_API_KEY is not set");
+    if (process.env.VERCEL) throw new Error("Set SMTP_USER/SMTP_PASS (or RESEND_API_KEY) to send mail");
     console.info(`[mail:dev] to=${to} subject=${subject}\n${text}`);
     return;
   }
