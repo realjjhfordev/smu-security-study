@@ -7,7 +7,10 @@ import {confidences, type Account, type Feedback} from "@/lib/study-client";
 import type {AIResult, Challenge, Exam, PlanConfig, PlanState, Post} from "@/lib/study-types";
 import {all, atomic, get, put, query, remove} from "@/lib/server/database";
 import {feedback,publicCatalog} from "@/lib/server/catalog";
+import {previewQuestions} from "@/lib/preview";
 import {buildStudyPlan,studyDates,taskKey} from "@/lib/study-plan";
+import {codeMail,sendMail} from "@/lib/server/mail";
+import {acceptablePassword} from "@/lib/password-strength";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -70,19 +73,112 @@ function aiView({answer, explanation, ...record}:StoredAI):AIResult {
   return record.kind === "explain" ? {...record,explanation} : record;
 }
 
-async function dispatch(action:string, data:Record<string,unknown>, user:Account|null) {
+type Purpose = "signup"|"reset";
+export const reportReasons = ["정답 오류","해설 오류","오타·표현","보기 중복","기타"];
+type Report = {id:string;questionId:string;reason:string;body:string;author:string;owner:string;date:string;status:"open"|"resolved";note?:string};
+function isAdmin(email:string) {
+  const admins=(process.env.ADMIN_EMAILS??"").split(",").map(v=>v.trim().toLowerCase()).filter(Boolean);
+  return !!email && admins.includes(email.toLowerCase());
+}
+type StoredCode = {hash:string; expires:number; tries:number; sent:number[]};
+const codeTtl = 10*60*1000;
+const devEcho = () => process.env.MAIL_DEV_ECHO==="1" && !process.env.VERCEL;
+/** Counts one event in a fixed window and fails once the limit is reached. */
+async function throttle(kind:string, key:string, max:number, windowMs:number, message:string) {
+  const slot = kind+":"+hash(key)+":"+Math.floor(Date.now()/windowMs);
+  await atomic(async()=>{
+    const used = await get<number>("rate",slot,"system") ?? 0;
+    ensure(used<max,message,429);
+    await put("rate",slot,"system",used+1);
+  });
+}
+async function issueCode(email:string, purpose:Purpose) {
+  const key = purpose+":"+hash(email);
+  const code = String(randomInt(0,1000000)).padStart(6,"0");
+  await atomic(async()=>{
+    const previous = await get<StoredCode>("email-code",key,"system");
+    const recent = (previous?.sent ?? []).filter(time=>Date.now()-time<3600000);
+    ensure(!recent.length || Date.now()-recent.at(-1)!>=60000,"인증번호는 1분에 한 번만 보낼 수 있어요.",429);
+    ensure(recent.length<5,"인증번호 요청이 너무 많아요. 1시간 뒤 다시 시도해 주세요.",429);
+    await put("email-code",key,"system",{hash:hash(key+":"+code),expires:Date.now()+codeTtl,tries:0,sent:[...recent,Date.now()]} satisfies StoredCode);
+  });
+  return code;
+}
+/** Checks a code and consumes it on success. Five wrong guesses invalidate it. */
+async function verifyCode(email:string, purpose:Purpose, input:unknown) {
+  const key = purpose+":"+hash(email);
+  const code = typeof input==="string" ? input.trim() : "";
+  await atomic(async()=>{
+    const stored = await get<StoredCode>("email-code",key,"system");
+    ensure(stored && stored.expires>Date.now() && stored.tries<5,"인증번호가 만료되었어요. 다시 받아 주세요.",400);
+    const expected = Buffer.from(stored.hash,"hex"), actual = Buffer.from(hash(key+":"+code),"hex");
+    if (!/^\d{6}$/.test(code) || !timingSafeEqual(expected,actual)) {
+      stored.tries++;
+      await put("email-code",key,"system",stored);
+      throw new Failure(stored.tries>=5?"인증번호를 5번 틀렸어요. 다시 받아 주세요.":`인증번호가 맞지 않아요. (${stored.tries}/5)`,400);
+    }
+    stored.expires = 0;
+    await put("email-code",key,"system",stored);
+  });
+}
+async function hashPassword(password:string) {
+  const salt=randomBytes(16).toString("hex");
+  return salt+":"+((await derive(password,salt,64)) as Buffer).toString("hex");
+}
+
+async function dispatch(action:string, data:Record<string,unknown>, user:Account|null, email="") {
   if (action === "post.get") {
     const post=await get<Post>("post",id(data.id));
     ensure(post,"게시글을 찾을 수 없어요.",404);
     return post;
   }
+  if (action === "preview.grade") {
+    // Guests can try a few fixed questions; nothing is stored.
+    const questionId=id(data.questionId);
+    ensure(previewQuestions.includes(questionId),"체험 문제가 아니에요. 로그인 후 풀어 주세요.",401);
+    const choice=integer(data.choice,1,4), confidence=text(data.confidence,1,10);
+    ensure(confidences.includes(confidence));
+    const details=feedback(questionId);
+    return {attempt:{id:"preview:"+questionId,questionId,choice,confidence,correct:choice===details.answer,date:now()},feedback:details};
+  }
   if (action === "posts") return (await all<Post>("post")).reverse().slice(integer(data.offset??0,0,100000),Number(data.offset??0)+20);
   ensure(user,"로그인 후 이용해 주세요.",401);
   const owner = user.id;
   if (action.startsWith("ai.")) return ai(action,data,owner);
+  if (action.startsWith("admin.")) { ensure(isAdmin(email),"관리자만 볼 수 있어요.",403); return admin(action,data); }
   return atomic(async()=>{
     switch(action) {
-      case "profile": return {user, attempts:await all<QuestionAttempt>("attempt",owner), completed:await get<number[]>("completed",owner,owner)??[]};
+      case "profile": return {user, attempts:await all<QuestionAttempt>("attempt",owner), completed:await get<number[]>("completed",owner,owner)??[], bookmarks:await get<string[]>("bookmark",owner,owner)??[], admin:isAdmin(email)};
+      case "bookmark": {
+        const questionId=id(data.questionId);
+        ensure(questionById.has(questionId)&&typeof data.on==="boolean");
+        const marks=new Set(await get<string[]>("bookmark",owner,owner)??[]);
+        if(data.on) marks.add(questionId); else marks.delete(questionId);
+        await put("bookmark",owner,owner,[...marks]);
+        return [...marks];
+      }
+      case "notes": {
+        // Answers are only revealed for questions this account has already submitted.
+        const attempts=await all<QuestionAttempt>("attempt",owner);
+        const latest=new Map(attempts.map(a=>[a.questionId,a]));
+        const marks=new Set(await get<string[]>("bookmark",owner,owner)??[]);
+        return [...latest.values()].filter(a=>!a.correct||a.confidence!=="확실해요"||marks.has(a.questionId)).map(a=>{
+          const q=questionById.get(a.questionId)!;
+          return {id:q.id,section:q.sectionId,sectionTitle:q.sectionTitle,question:q.question,options:q.options,answer:q.answer,explanation:q.explanation,choice:a.choice,correct:a.correct,confidence:a.confidence,bookmarked:marks.has(q.id)};
+        }).sort((x,y)=>x.id.localeCompare(y.id));
+      }
+      case "report.new": {
+        const questionId=id(data.questionId);
+        ensure(questionById.has(questionId));
+        const reason=text(data.reason,1,20);
+        ensure(reportReasons.includes(reason));
+        const day=koreaDay(), quota=await get<number>("report-quota",owner+":"+day,owner)??0;
+        ensure(quota<10,"오늘은 신고를 더 보낼 수 없어요. 내일 다시 시도해 주세요.",429);
+        const report:Report={id:randomUUID(),questionId,reason,body:typeof data.body==="string"?data.body.trim().slice(0,1000):"",author:user.nickname,owner,date:now(),status:"open"};
+        await put("report",report.id,owner,report);
+        await put("report-quota",owner+":"+day,owner,quota+1);
+        return {ok:true};
+      }
       case "attempt": {
         const questionId = id(data.questionId), requestId = id(data.requestId);
         const key = owner+":"+requestId;
@@ -291,6 +387,45 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
   });
 }
 
+async function admin(action:string,data:Record<string,unknown>) {
+  if (action==="admin.stats") {
+    const today=koreaDay(), days=Array.from({length:14},(_,i)=>new Date(Date.parse(today)-(13-i)*86400000).toISOString().slice(0,10));
+    const day=(iso:string)=>new Date(Date.parse(iso)+9*3600000).toISOString().slice(0,10);
+    const accounts=Number((await query("SELECT COUNT(*) AS n FROM accounts")).rows[0].n);
+    const attempts=(await query("SELECT owner, value FROM records WHERE kind='attempt'")).rows.map(r=>({owner:String(r.owner),...JSON.parse(String(r.value)) as QuestionAttempt}));
+    const joined=(await all<string>("joined")).map(day);
+    const perDay=days.map(d=>({date:d,attempts:0,users:new Set<string>(),signups:joined.filter(j=>j===d).length}));
+    const index=new Map(days.map((d,i)=>[d,i]));
+    const byQuestion=new Map<string,{correct:number;total:number}>();
+    for(const a of attempts){
+      const i=index.get(day(a.date)); if(i!==undefined){perDay[i].attempts++;perDay[i].users.add(a.owner);}
+      const row=byQuestion.get(a.questionId)??{correct:0,total:0}; row.total++; row.correct+=Number(a.correct); byQuestion.set(a.questionId,row);
+    }
+    const hardest=[...byQuestion.entries()].filter(([,r])=>r.total>=3).sort((x,y)=>x[1].correct/x[1].total-y[1].correct/y[1].total||y[1].total-x[1].total).slice(0,10)
+      .map(([qid,r])=>({id:qid,question:questionById.get(qid)?.question??"",accuracy:Math.round(r.correct*100/r.total),total:r.total}));
+    const reports=await all<Report>("report");
+    return {
+      accounts, totalAttempts:attempts.length, activeUsers:new Set(attempts.map(a=>a.owner)).size,
+      today:{attempts:perDay.at(-1)!.attempts,users:perDay.at(-1)!.users.size,signups:perDay.at(-1)!.signups},
+      days:perDay.map(d=>({date:d.date,attempts:d.attempts,users:d.users.size,signups:d.signups})),
+      openReports:reports.filter(r=>r.status==="open").length, posts:(await all("post")).length, exams:(await all("exam")).length,
+      hardest,
+    };
+  }
+  if (action==="admin.reports") return (await all<Report>("report")).reverse().map(({owner:_owner,...r})=>({...r,question:questionById.get(r.questionId)?.question??""}));
+  ensure(action==="admin.report","지원하지 않는 요청이에요.",404);
+  return atomic(async()=>{
+    const report=await get<Report>("report",id(data.id));
+    ensure(report,"신고를 찾을 수 없어요.",404);
+    ensure(data.status==="open"||data.status==="resolved");
+    report.status=data.status;
+    report.note=typeof data.note==="string"?data.note.trim().slice(0,500):report.note;
+    await put("report",report.id,report.owner,report);
+    const {owner:_owner,...view}=report;
+    return view;
+  });
+}
+
 async function ai(action:string,data:Record<string,unknown>,owner:string) {
   if(action==="ai.list") return (await all<StoredAI>("ai",owner)).map(aiView);
   if(action==="ai.grade") return atomic(async()=>{
@@ -385,6 +520,32 @@ export async function POST(request:NextRequest) {
       response.cookies.delete(cookie);
       return response;
     }
+    const ip=(request.headers.get("x-forwarded-for")?.split(",")[0]||request.headers.get("x-real-ip")||"local").trim();
+    if(action==="auth.code"||action==="password.reset") {
+      const email=text(data.email,3,254).toLowerCase();
+      ensure(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),"이메일 주소를 확인해 주세요.");
+      const purpose:Purpose=data.purpose==="reset"||action==="password.reset"?"reset":"signup";
+      const account=(await query("SELECT id FROM accounts WHERE email=?",email)).rows[0];
+      if(action==="auth.code"){
+        await throttle("code-ip",ip,20,3600000,"요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.");
+        if(purpose==="signup") ensure(!account,"이미 가입한 이메일이에요.",409);
+        // For reset, answer the same way whether or not the account exists so emails can't be probed.
+        if(purpose==="reset"&&!account) return result({sent:true});
+        const code=await issueCode(email,purpose);
+        const mail=codeMail(code,purpose);
+        try { await sendMail(email,mail.subject,mail.text,mail.html); }
+        catch(error) { console.error("Mail delivery failed",error); throw new Failure("메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.",502); }
+        return result({sent:true,...(devEcho()?{devCode:code}:{})});
+      }
+      const password=data.password;
+      ensure(typeof password==="string"&&password.length<=128&&password===data.confirmation,"비밀번호가 일치하는지 확인해 주세요.");
+      ensure(acceptablePassword(password,email),"더 안전한 비밀번호를 사용해 주세요. 영문, 숫자, 기호를 섞어 8자 이상으로 만들어 주세요.");
+      await verifyCode(email,"reset",data.code);
+      ensure(account,"인증번호가 만료되었어요. 다시 받아 주세요.",400);
+      await query("UPDATE accounts SET password=? WHERE id=?",await hashPassword(password),String(account.id));
+      await query("DELETE FROM sessions WHERE owner=?",String(account.id));
+      return result({});
+    }
     if(action==="signup"||action==="login") {
       const email=text(data.email,3,254).toLowerCase();
       const password=data.password;
@@ -392,19 +553,22 @@ export async function POST(request:NextRequest) {
       const account=(await query("SELECT * FROM accounts WHERE email=?",email)).rows[0];
       if(action==="signup"){
         ensure(password.length>=8&&password===data.confirmation,"비밀번호가 일치하는지 확인해 주세요.");
+        ensure(acceptablePassword(password,email),"더 안전한 비밀번호를 사용해 주세요. 영문, 숫자, 기호를 섞어 8자 이상으로 만들어 주세요.");
         const nickname=text(data.nickname,2,20);
         ensure(!account,"이미 가입한 이메일이에요.",409);
-        const salt=randomBytes(16).toString("hex");
-        const stored=salt+":"+((await derive(password,salt,64)) as Buffer).toString("hex");
+        await verifyCode(email,"signup",data.code);
+        const stored=await hashPassword(password);
         const inserted=await query("INSERT INTO accounts(id,email,nickname,password) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",randomUUID(),email,nickname,stored);
         ensure(inserted.changes===1,"이미 가입한 이메일이에요.",409);
+        await put("joined",hash(email),"system",now());
         return result({});
       }
+      await throttle("login-ip",ip,30,900000,"로그인 시도가 많아요. 15분 뒤 다시 시도해 주세요.");
       const window=Math.floor(Date.now()/900000);
       const limit=hash(email)+":"+window;
       await atomic(async()=>{
         const attempts=await get<number>("login-limit",limit,"system")??0;
-        ensure(attempts<10,"로그인 시도가 많아요. 잠시 뒤 다시 시도해 주세요.",429);
+        ensure(attempts<10,"로그인 시도가 많아요. 15분 뒤 다시 시도해 주세요.",429);
         await put("login-limit",limit,"system",attempts+1);
       });
       const [salt,expected]=String(account?.password??"0".repeat(32)+":"+"0".repeat(128)).split(":");
@@ -418,9 +582,12 @@ export async function POST(request:NextRequest) {
       response.cookies.set(cookie,session,{httpOnly:true,sameSite:"lax",secure:origin?.startsWith("https:")??request.nextUrl.protocol==="https:",path:"/",maxAge:ttl});
       return response;
     }
-    const user=token?(await query("SELECT accounts.id, accounts.nickname FROM sessions JOIN accounts ON accounts.id=sessions.owner WHERE hash=? AND expires>?",hash(token),Date.now())).rows[0] as Account|undefined:undefined;
-    if(action==="profile"&&!user) return result({user:null,attempts:[],completed:[]});
-    return result(await dispatch(action,data,user??null));
+    const row=token?(await query("SELECT accounts.id, accounts.nickname, accounts.email FROM sessions JOIN accounts ON accounts.id=sessions.owner WHERE hash=? AND expires>?",hash(token),Date.now())).rows[0]:undefined;
+    // Keep the email out of the Account object: accounts are embedded in shared records (challenges).
+    const user:Account|undefined=row?{id:String(row.id),nickname:String(row.nickname)}:undefined;
+    const email=row?String(row.email):"";
+    if(action==="profile"&&!user) return result({user:null,attempts:[],completed:[],bookmarks:[],admin:false});
+    return result(await dispatch(action,data,user??null,email));
   } catch(error) {
     if(error instanceof Failure) return NextResponse.json({error:error.message},{status:error.status,headers:{"Cache-Control":"no-store"}});
     console.error("Study request failed",error);

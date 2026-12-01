@@ -1,28 +1,76 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {studyRequest} from "@/lib/study-client";
+import {passwordStrength} from "@/lib/password-strength";
 import StudySidebar from "@/components/StudySidebar";
 
-export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
-  const signup = mode === "signup";
+type Mode = "login" | "signup" | "reset";
+const copy = {
+  login:{title:"다시 만나 반가워요",lead:"오늘의 학습을 이어가 볼까요?",submit:"로그인"},
+  signup:{title:"함께 시작하는 보안 학습",lead:"이메일 인증 후 나만의 학습 여정을 시작해 보세요.",submit:"회원가입"},
+  reset:{title:"비밀번호 재설정",lead:"가입한 이메일로 인증번호를 보내 드릴게요.",submit:"비밀번호 변경"},
+};
+
+function StrengthMeter({password,email}:{password:string;email:string}) {
+  const strength = passwordStrength(password,email);
+  if (!password) return null;
+  return (
+    <div className={`strength strength-${strength.score}`} aria-live="polite">
+      <div className="strength-bar" aria-hidden="true">{[1,2,3,4].map(i=><span key={i} className={i<=strength.score?"on":""}/>)}</div>
+      <small><strong>{strength.label}</strong> · {strength.hint}</small>
+    </div>
+  );
+}
+
+export default function AuthForm({ mode }: { mode: Mode }) {
+  const signup = mode === "signup", reset = mode === "reset", needsCode = signup || reset;
   const [busy, setBusy] = useState(false);
   const [complete, setComplete] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [sending, setSending] = useState(false);
+
+  useEffect(()=>{
+    if(cooldown<=0)return;
+    const timer=setTimeout(()=>setCooldown(c=>c-1),1000);
+    return ()=>clearTimeout(timer);
+  },[cooldown]);
+
+  async function sendCode() {
+    setError("");setNotice("");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setError("이메일 주소를 먼저 정확히 입력해 주세요.");return;}
+    setSending(true);
+    try {
+      const sent=await studyRequest<{sent:boolean;devCode?:string}>("auth.code",{email,purpose:reset?"reset":"signup"});
+      setCodeSent(true);setCooldown(60);
+      setNotice(reset?"가입된 이메일이라면 인증번호를 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.":"인증번호를 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.");
+      if(sent.devCode)setNotice(n=>`${n} (개발 모드 인증번호: ${sent.devCode})`);
+    } catch(e){setError((e as Error).message);}
+    finally{setSending(false);}
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    if (signup && fields.get("password") !== fields.get("confirmation")) {
+    const fields = new FormData(event.currentTarget);
+    if (needsCode && fields.get("password") !== fields.get("confirmation")) {
       setError("비밀번호가 일치하지 않아요. 다시 확인해 주세요.");
       return;
     }
+    if (needsCode && passwordStrength(password,email).score < 2) {
+      setError("더 안전한 비밀번호를 사용해 주세요. 영문, 숫자, 기호를 섞어 보세요.");
+      return;
+    }
+    if (needsCode && !codeSent) { setError("이메일 인증번호를 먼저 받아 주세요."); return; }
     setError("");setBusy(true);
     try {
-      await studyRequest(signup?"signup":"login",Object.fromEntries(fields));
-      if(signup) setComplete(true);
+      await studyRequest(reset?"password.reset":signup?"signup":"login",Object.fromEntries(fields));
+      if(needsCode) setComplete(true);
       else {
         const requested=new URLSearchParams(window.location.search).get("next");
         let target="/";
@@ -44,31 +92,39 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <section className="auth-card" aria-labelledby="auth-title">
           <div className="auth-intro">
             <span className="eyebrow">SANGMYUNG SECURITY STUDY</span>
-            <h1 id="auth-title">{signup ? "함께 시작하는 보안 학습" : "다시 만나 반가워요"}</h1>
-            <p>{signup ? "나만의 학습 여정을 시작해 보세요." : "오늘의 학습을 이어가 볼까요?"}</p>
+            <h1 id="auth-title">{copy[mode].title}</h1>
+            <p>{copy[mode].lead}</p>
           </div>
-          <nav className="auth-tabs" aria-label="로그인 및 회원가입">
+          {!reset && <nav className="auth-tabs" aria-label="로그인 및 회원가입">
             <Link href="/login" aria-current={!signup ? "page" : undefined}>로그인</Link>
             <Link href="/signup" aria-current={signup ? "page" : undefined}>회원가입</Link>
-          </nav>
+          </nav>}
 
           {complete ? (
             <div className="auth-complete" role="status">
               <span className="auth-complete-icon" aria-hidden="true">✓</span>
-              <h2>회원가입 완료</h2>
-              <p>만든 계정으로 로그인해 주세요.</p>
-              <Link className="primary-button" href={signup ? "/login" : "/"}>{signup ? "로그인 화면으로" : "학습 홈으로"} →</Link>
-              <button className="auth-retry" onClick={() => setComplete(false)}>다시 입력하기</button>
+              <h2>{reset?"비밀번호를 바꿨어요":"회원가입 완료"}</h2>
+              <p>{reset?"새 비밀번호로 로그인해 주세요. 다른 기기의 로그인은 모두 해제됐어요.":"만든 계정으로 로그인해 주세요."}</p>
+              <Link className="primary-button" href="/login">로그인 화면으로 →</Link>
             </div>
           ) : (
             <form onSubmit={submit} className="auth-form">
               {signup && <label htmlFor="nickname">닉네임<input id="nickname" name="nickname" required minLength={2} maxLength={20} autoComplete="off" placeholder="닉네임을 입력해 주세요 (2~20자)"/></label>}
-              <label htmlFor="email">이메일<input id="email" name="email" type="email" required autoComplete="email" placeholder="example@smu.ac.kr"/></label>
-              <label htmlFor="password">비밀번호<input id="password" name="password" type="password" required minLength={signup ? 8 : undefined} autoComplete={signup?"new-password":"current-password"} placeholder={signup ? "8자 이상 입력해 주세요" : "비밀번호를 입력해 주세요"}/></label>
-              {signup && <label htmlFor="confirmation">비밀번호 확인<input id="confirmation" name="confirmation" type="password" required minLength={8} autoComplete="off" placeholder="비밀번호를 한 번 더 입력해 주세요" aria-describedby={error ? "password-error" : undefined}/></label>}
+              <label htmlFor="email">이메일
+                <span className={needsCode?"auth-inline":undefined}>
+                  <input id="email" name="email" type="email" required autoComplete="email" placeholder="example@smu.ac.kr" value={email} onChange={e=>{setEmail(e.target.value.trim());setCodeSent(false);}}/>
+                  {needsCode && <button type="button" className="secondary-button" onClick={sendCode} disabled={sending||cooldown>0}>{sending?"보내는 중…":cooldown>0?`재전송 ${cooldown}초`:codeSent?"다시 받기":"인증번호 받기"}</button>}
+                </span>
+              </label>
+              {needsCode && codeSent && <label htmlFor="code">인증번호<input id="code" name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoComplete="one-time-code" placeholder="메일로 받은 6자리 숫자"/></label>}
+              {notice && <p className="auth-notice" role="status">{notice}</p>}
+              <label htmlFor="password">{reset?"새 비밀번호":"비밀번호"}<input id="password" name="password" type="password" required minLength={needsCode ? 8 : undefined} autoComplete={needsCode?"new-password":"current-password"} placeholder={needsCode ? "영문·숫자·기호를 섞어 8자 이상" : "비밀번호를 입력해 주세요"} value={password} onChange={e=>setPassword(e.target.value)}/></label>
+              {needsCode && <StrengthMeter password={password} email={email}/>}
+              {needsCode && <label htmlFor="confirmation">비밀번호 확인<input id="confirmation" name="confirmation" type="password" required minLength={8} autoComplete="new-password" placeholder="비밀번호를 한 번 더 입력해 주세요" aria-describedby={error ? "password-error" : undefined}/></label>}
               {error && <p id="password-error" className="auth-error" role="alert">{error}</p>}
-              <button className="primary-button auth-submit" type="submit" disabled={busy}>{signup ? "회원가입" : "로그인"}</button>
-              <p className="auth-switch">{signup ? "이미 계정이 있으신가요?" : "아직 계정이 없으신가요?"} <Link href={signup ? "/login" : "/signup"}>{signup ? "로그인" : "회원가입"}</Link></p>
+              <button className="primary-button auth-submit" type="submit" disabled={busy}>{copy[mode].submit}</button>
+              {mode==="login" && <p className="auth-switch"><Link href="/reset">비밀번호를 잊으셨나요?</Link></p>}
+              <p className="auth-switch">{reset ? "비밀번호가 기억나셨나요?" : signup ? "이미 계정이 있으신가요?" : "아직 계정이 없으신가요?"} <Link href={signup||reset ? "/login" : "/signup"}>{signup||reset ? "로그인" : "회원가입"}</Link></p>
             </form>
           )}
         </section>
