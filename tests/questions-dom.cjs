@@ -10,6 +10,9 @@ Object.assign(global,{window:dom.window,self:dom.window,document:dom.window.docu
 dom.window.HTMLElement.prototype.scrollIntoView=function(){};
 const React=require('react');const {act}=React;const {createRoot}=require('react-dom/client');
 const StudyApp=require('../.test-build/components/StudyApp').default;
+const {CatalogProvider}=require("../.test-build/components/Catalog");const {publicCatalog}=require("../.test-build/lib/server/catalog");
+const App=props=>React.createElement(CatalogProvider,{questions:publicCatalog},React.createElement(StudyApp,props));
+const api=require("./fake-api.cjs").installFakeApi(dom.window);
 const root=createRoot(document.getElementById('root'));
 const buttons=()=>[...document.querySelectorAll('button')];
 const button=text=>buttons().find(b=>b.textContent===text);
@@ -23,23 +26,23 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
  localStorage.setItem('smu-ui-v1',JSON.stringify({name:'테스트',attempts:[{q:0,correct:true}],completed:[1],posts:[],challenges:[]}));
  const legacyAttempts=JSON.stringify([{id:'legacy',questionId:'Q001',choice:1,confidence:'확실해요',correct:true,date:'2026-11-10T00:00:00Z'}]);
  localStorage.setItem('smu-question-attempts-v1',legacyAttempts);
- await act(async()=>root.render(React.createElement(StudyApp)));
+ await act(async()=>root.render(App({})));
  assert.equal(document.querySelector('.question-meta .pill').textContent,'Q001');
- assert.deepEqual(JSON.parse(localStorage.getItem(practiceStorageKey)),[]);
+ assert.equal(api.attempts.size,0);
  assert.ok(document.querySelector('.demo-banner').textContent.includes('703문항'));
  assert.equal(button('답안 제출').disabled,true);
  await click(document.querySelectorAll('input[name=answer]')[0]);
  assert.equal(button('답안 제출').disabled,true);
  await click(button('확실해요'));
  const submit=button('답안 제출');await act(async()=>{submit.click();submit.click();});
- assert.equal(JSON.parse(localStorage.getItem(practiceStorageKey)).length,1);
+ assert.equal(api.attempts.size,1);
  assert.ok(document.querySelector('.result').textContent.includes('해설'));
  assert.equal(document.querySelector('fieldset').disabled,true);
  await click(button('복습·분석'));
  assert.ok(document.querySelector('.stat-grid').textContent.includes('1 / 703'));
- assert.equal(JSON.parse(localStorage.getItem('smu-ui-v1')).attempts.length,1);
- assert.deepEqual(JSON.parse(localStorage.getItem('smu-ui-v1')).completed,[1]);
+ // Legacy browser storage is left untouched; progress now lives on the server.
  assert.equal(localStorage.getItem('smu-question-attempts-v1'),legacyAttempts);
+ assert.equal(localStorage.getItem(practiceStorageKey),null);
  await goto('/learn?view=개념학습&section=1');
  const related=document.querySelector('.lesson-related a');assert.ok(related.textContent.includes('Q001'));
  assert.ok(document.querySelector('.lesson-related a[href$=Q002]'));
@@ -47,7 +50,7 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
  await click(document.querySelector('.question-concepts button'));assert.ok(current().startsWith('SECTION 01.'));
  await act(async()=>{window.history.back();await new Promise(r=>setTimeout(r,30));});assert.equal(document.querySelector('.question-meta .pill').textContent,'Q001');
  await goto('/?view=문제풀이&question=Q703');assert.equal(document.querySelector('.question-meta .pill').textContent,'Q703');assert.equal(button('다음 문제 →').disabled,true);
- await act(async()=>root.render(null));await act(async()=>root.render(React.createElement(StudyApp)));assert.equal(document.querySelector('.question-meta .pill').textContent,'Q703');
+ await act(async()=>root.render(null));await act(async()=>root.render(App({})));assert.equal(document.querySelector('.question-meta .pill').textContent,'Q703');
  await goto('/?view=문제풀이&question=Q999');assert.ok(document.querySelector('[role=alert]').textContent.includes('미등록'));assert.equal(button('다음 문제 →').disabled,true);
  const changeSelect=async(select,value)=>act(async()=>{select.value=value;select.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});
  const select=document.querySelector('.question-filters select');
@@ -64,7 +67,7 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
  assert.equal(document.querySelector('.question-meta .pill').textContent,'Q424');
  // Remount against the same URL to simulate a fresh page load.
  await act(async()=>root.render(null));
- await act(async()=>root.render(React.createElement(StudyApp)));
+ await act(async()=>root.render(App({})));
  assert.equal(document.querySelector('.question-filters input').value,'４２４번');
  assert.deepEqual([...document.querySelectorAll('.question-filters select')].map(s=>s.value),['6','31']);
  assert.equal(document.querySelector('.question-picker select').value,'Q424');
@@ -99,7 +102,7 @@ const goto=async(url)=>act(async()=>{window.history.pushState(null,'',url);windo
  // Submit every original answer through the real rendered controls, catching answer index mistakes.
  const recorded=[];
  for(const q of questions){
-  await act(async()=>root.render(React.createElement(QuestionPractice,{questionId:q.id,filters:{part:0,section:0,search:''},onFilters:()=>{},onQuestion:()=>{},onLesson:()=>{},onAttempt:a=>recorded.push(a),ready:true})));
+  await act(async()=>root.render(React.createElement(CatalogProvider,{questions:publicCatalog},React.createElement(QuestionPractice,{questionId:q.id,filters:{part:0,section:0,search:''},onFilters:()=>{},onQuestion:()=>{},onLesson:()=>{},onAttempt:a=>recorded.push(a),ready:true}))));
   await act(async()=>document.querySelectorAll('input[name=answer]')[q.answer-1].click());
   await act(async()=>button('확실해요').click());
   await act(async()=>button('답안 제출').click());

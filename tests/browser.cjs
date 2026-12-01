@@ -1,14 +1,19 @@
-// Install Playwright separately, then run with BASE_URL pointing to the running app.
+// Requires Playwright and a running app with a database (BASE_URL, default http://127.0.0.1:3211).
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const base = process.env.BASE_URL || 'http://127.0.0.1:3211';
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:1440,height:1000}});
+ // Completion is stored per account, so sign in with a fresh test account first.
+ const email=`browser-${Date.now()}@example.test`,password='Passphrase-test-123!';
+ const api=(action,data)=>page.request.post(base+'/api/study',{headers:{Origin:base},data:{action,data}});
+ assert.ok((await api('signup',{email,nickname:'브라우저',password,confirmation:password})).ok());
+ assert.ok((await api('login',{email,password})).ok());
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const visit=async(path)=>{await page.goto(base+path);await page.getByText('이 브라우저에 기록 저장',{exact:false}).waitFor();};
+ const visit=async(path)=>{await page.goto(base+path);await page.locator('.demo-banner').getByText(/공개 학습|계정에 기록 저장/).waitFor();};
  const heading=()=>page.locator('.lesson-source-header h2');
- const expectSection=async(n)=>{await page.waitForFunction(n=>document.querySelector('.lesson-source-header h2')?.textContent.startsWith(`SECTION ${String(n).padStart(2,'0')}.`),n);};
+ const expectSection=async(n)=>{await page.waitForFunction(n=>document.querySelector('.lesson-source-header h2')?.textContent.startsWith(`SECTION ${String(n).padStart(2,'0')}.`),n,{timeout:8000});};
  await visit('/learn?section=37');await expectSection(37);
  assert.equal(await page.locator('.lesson-prose h3').first().textContent(),'1. 디지털 포렌식과 침해사고 대응');
  assert.ok(!(await page.locator('.lesson-prose').textContent()).includes('SET'));
@@ -36,7 +41,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:3211';
  await page.getByRole('button',{name:'학습 완료 표시',exact:true}).click();await page.reload();await expectSection(36);
  assert.equal(await page.getByRole('button',{name:'학습 완료 취소'}).getAttribute('aria-pressed'),'true');
  await page.getByRole('navigation',{name:'주 메뉴'}).getByRole('button',{name:'대시보드',exact:true}).click();
- await page.reload();await page.getByRole('heading',{name:'학습자님, 오늘도 한 걸음씩.'}).waitFor();
+ await page.reload();await page.getByRole('heading',{name:/님, 오늘도 한 걸음씩\./}).waitFor();
  await visit('/learn?section=999&part=999');await expectSection(1);
  assert.equal(await page.getByRole('button',{name:'← 이전 단원'}).isDisabled(),true);
  await visit('/learn?section=42');await expectSection(42);assert.equal(await page.getByRole('button',{name:'다음 단원 →'}).isDisabled(),true);

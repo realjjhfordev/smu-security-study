@@ -3,14 +3,17 @@ import StudyIcon from "@/components/StudyIcon";
 
 const tabs = ["대시보드", "개념학습", "문제풀이", "복습·분석", "AI 학습", "도전장", "게시판", "회원", "시험 일정", "모의고사"];
 
-export default function StudySidebar({ active, onNavigate }: { active: string; onNavigate?: (tab: string) => void }) {
+const labels: Record<string, string> = { "회원": "로그인 · 가입" };
+
+export default function StudySidebar({ active, onNavigate, signedIn = false }: { active: string; onNavigate?: (tab: string) => void; signedIn?: boolean }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-title"><span>SM</span><div>SECURITY STUDY<small>정보보안기사 학습 공간</small></div></div>
       <p className="nav-caption">LEARNING MENU</p>
       <nav aria-label="주 메뉴">
         {tabs.map((tab, index) => {
-          const content = <><StudyIcon index={index}/>{tab}</>;
+          if (tab === "회원" && signedIn) return null;
+          const content = <><StudyIcon index={index}/>{labels[tab] ?? tab}</>;
           const current = active === tab ? "page" as const : undefined;
           const className = active === tab ? "nav-active" : "";
           if (tab === "회원" || !onNavigate) {
