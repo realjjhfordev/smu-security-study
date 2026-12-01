@@ -14,7 +14,7 @@
     "test:dom": "tsc -p tests/tsconfig.ui.json && node tests/dom.cjs && node tests/questions-dom.cjs",
     "test:browser": "node tests/browser.cjs",
     "test:community": "node tests/community-browser.cjs",
-    "test:daily": "tsc -p tests/tsconfig.json && node tests/daily.cjs"
+    "test:daily": "tsc -p tests/tsconfig.json && node tests/daily.cjs && node tests/progress.cjs"
   },
   "engines": {
     "node": "24.x"

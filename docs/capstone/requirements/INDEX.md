@@ -55,6 +55,7 @@
 | [FR-REV-05](rev/FR-REV-05.md) | 오답노트 인쇄·PDF | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · PDF 출력 확인 |
 | [FR-REV-06](rev/FR-REV-06.md) | 단원별 약점 지도 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 화면 확인 |
 | [FR-REV-07](rev/FR-REV-07.md) | 오늘의 문제·연속 학습·시험 D-day | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 단위 검사 확인 |
+| [FR-REV-08](rev/FR-REV-08.md) | XP·레벨·배지 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 단위 검사 확인 |
 | [FR-LRN-05](lrn/FR-LRN-05.md) | 보안 용어 사전과 통합 검색 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 용어 설명 검수 대기 |
 | [FR-QST-05](qst/FR-QST-05.md) | 문제 오류 신고 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 확인 |
 | [FR-QST-06](qst/FR-QST-06.md) | 비회원 체험 문제 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 확인 |

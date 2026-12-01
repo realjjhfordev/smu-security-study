@@ -15,6 +15,7 @@
     "../src/lib/question-bank.ts",
     "../src/lib/study-plan.ts",
     "../src/lib/daily.ts",
+    "../src/lib/progress.ts",
     "../src/lib/password-strength.ts"
   ]
 }

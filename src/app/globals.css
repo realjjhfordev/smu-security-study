@@ -205,3 +205,15 @@ html[data-theme=dark] .mock-score.pass,html[data-theme=dark] .omr-cell.ok{backgr
 @media(max-width:760px){.mock-ring span{padding-top:24px}}
 /* The active tab is restored from the URL right after hydration; don't animate that jump. */
 .sidebar nav button,.sidebar nav a{transition:none}
+/* Growth: XP, level, badges */
+.growth-panel{margin-top:14px}.growth-level{display:flex;gap:18px;align-items:center}
+.level-badge{width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,var(--sm-blue),#3d55d6);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;flex-shrink:0;box-shadow:0 6px 16px #0e207f33}
+.growth-main{flex:1;min-width:0}.growth-main p{margin:0 0 6px}.growth-main p b{font-size:16px;color:var(--ink)}.growth-main p small,.growth-main>small{color:var(--muted);font-size:11px}
+.xp-bar{height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin-bottom:6px}.xp-bar span{display:block;height:100%;background:linear-gradient(90deg,var(--sm-gold),#f0c04a);border-radius:6px;transition:width .4s}
+.badge-head{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px}.badge-head h3{margin:0;font-size:14px}.badge-head small{color:var(--muted);font-weight:500}
+.badge-grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.badge-grid li{border:1px solid var(--line);border-radius:12px;padding:12px 10px;text-align:center;display:grid;gap:2px;justify-items:center}.badge-grid b{font-size:12px}.badge-grid small{font-size:10px;color:var(--muted)}
+.badge-icon{font-size:26px;line-height:1.2}.badge-grid li.earned{background:#fffaf0;border-color:#efd99a}.badge-grid li.locked .badge-icon{filter:grayscale(1);opacity:.45}
+.badge-progress{width:100%;height:4px;background:var(--soft);border-radius:3px;overflow:hidden;margin-top:4px}.badge-progress span{display:block;height:100%;background:var(--sm-blue)}
+html[data-theme=dark] .badge-grid li.earned{background:#2b2618;border-color:#5a4a20}
+@media(max-width:760px){.level-badge{width:52px;height:52px;font-size:14px}.badge-grid{grid-template-columns:repeat(3,1fr)}}
