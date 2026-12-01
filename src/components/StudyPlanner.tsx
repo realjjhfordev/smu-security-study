@@ -126,7 +126,7 @@ export default function StudyPlanner({attempts,completed,onPractice,onConcept,on
     {plan.missingQuestions.length>0&&<p>등록 문항 없음 · {plan.missingQuestions.join(", ")}. 개념 요약으로 확인하세요.</p>}
     <div className="actions"><button disabled={busy||!ready||!plan.days.length} onClick={()=>void savePlan()}>학습 계획 저장</button>{planMatches&&<button disabled={busy} onClick={()=>setPreview(true)}>남은 일정 다시 추천</button>}</div>{notice&&<p role="status">{notice}</p>}
     {examScores.length>0&&<p>직접 입력한 점수가 없는 과목은 해당 과목을 3문항 이상 푼 가장 최근 회차의 점수를 사용해요.</p>}
-    <details><summary>과목별 추천 우선순위</summary><ol>{plan.subjects.map(s=><li key={s.index}>{s.name} · {s.score!==null?`입력 ${s.score}점 · `:""}{s.accuracy!==null?`최근 정답률 ${s.accuracy}% (${s.tried}문항) · 복습 대상 ${s.weak}문항`:"풀이 기록 없음"}{s.risk===0?" · 과락 위험":s.risk<=2?" · 우선 보완":""}</li>)}</ol></details>
+    <details><summary>과목별 추천 우선순위</summary><ol>{plan.subjects.map(s=><li key={s.index}>{s.name} · {s.score!==null?`${scores[s.index]!==null?"직접 입력":"최근 모의고사"} ${s.score}점 · `:""}{s.accuracy!==null?`최근 정답률 ${s.accuracy}% (${s.tried}문항) · 복습 대상 ${s.weak}문항`:"풀이 기록 없음"}{s.risk===0?" · 과락 위험":s.risk<=2?" · 우선 보완":""}</li>)}</ol></details>
   </>}
   </section>
   <section className="panel"><div className="plan-month"><button aria-label="이전 달" onClick={()=>showMonth(monthAt(month,-1))}>←</button><h2>{month.replace("-","년 ")}월</h2><button aria-label="다음 달" onClick={()=>showMonth(monthAt(month,1))}>→</button></div>

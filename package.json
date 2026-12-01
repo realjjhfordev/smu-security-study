@@ -13,6 +13,7 @@
     "test:server": "tsc -p tests/tsconfig.json && node tests/server-flow.cjs",
     "test:dom": "tsc -p tests/tsconfig.ui.json && node tests/dom.cjs && node tests/questions-dom.cjs",
     "test:browser": "node tests/browser.cjs",
+    "test:community": "node tests/community-browser.cjs",
     "test:daily": "tsc -p tests/tsconfig.json && node tests/daily.cjs"
   },
   "engines": {

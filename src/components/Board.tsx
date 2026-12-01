@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {studyRequest,type Account} from "@/lib/study-client";
-import type {Group,Post} from "@/lib/study-types";
+import type {Group,Post,PostPage} from "@/lib/study-types";
 import {avatarHue,timeAgo} from "@/lib/time";
 
 export function Avatar({name,size=32}:{name:string;size?:number}) {
@@ -10,11 +10,12 @@ export function Avatar({name,size=32}:{name:string;size?:number}) {
 }
 
 export default function Board({user,onLogin}:{user:Account|null;onLogin:()=>void}) {
-  const [posts,setPosts]=useState<Post[]>([]),[groups,setGroups]=useState<Group[]>([]);
+  const [page,setPage]=useState<PostPage>({items:[],total:0,offset:0}),[groups,setGroups]=useState<Group[]>([]);
   const [postId,setPostId]=useState(""),[detail,setDetail]=useState<Post|null>(null),[loading,setLoading]=useState(true);
   const [offset,setOffset]=useState(0),[editor,edit]=useState<string|null>(null),[writing,setWriting]=useState(false);
   const [query,setQuery]=useState(""),[openGroup,setOpenGroup]=useState("");
   const [error,setError]=useState(""),[busy,setBusy]=useState(false);
+  const groupVersion=useRef(0);
   const chatEnd=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     function restore(){setPostId(new URLSearchParams(window.location.search).get("post")??"");}
@@ -25,17 +26,26 @@ export default function Board({user,onLogin}:{user:Account|null;onLogin:()=>void
   useEffect(()=>{
     let active=true;
     setLoading(true);setError("");setDetail(null);
-    const request=postId
-      ? studyRequest<Post>("post.get",{id:postId}).then(value=>{if(active)setDetail(value);})
-      : studyRequest<Post[]>("posts",{offset}).then(value=>{if(active)setPosts(value);});
-    request.catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
-    return ()=>{active=false;};
-  },[postId,offset]);
+    const timer=setTimeout(async()=>{
+      try {
+        if(postId){
+          const post=await studyRequest<Post>("post.get",{id:postId});
+          if(active)setDetail(post);
+        }else{
+          const next=await studyRequest<PostPage>("posts.page",{offset,search:query});
+          if(active)setPage(next);
+        }
+      } catch(e){if(active)setError((e as Error).message);}
+      finally{if(active)setLoading(false);}
+    },!postId&&query?180:0);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[postId,offset,query]);
   useEffect(()=>{
     if(!user)return;
     let active=true;
     function refresh(){
-      studyRequest<Group[]>("group.list").then(value=>{if(active)setGroups(value);}).catch(e=>{if(active)setError(e.message);});
+      const version=++groupVersion.current;
+      studyRequest<Group[]>("group.list").then(value=>{if(active&&groupVersion.current===version)setGroups(value);}).catch(e=>{if(active)setError(e.message);});
     }
     refresh();
     const timer=window.setInterval(()=>{if(!document.hidden)refresh();},5000);
@@ -55,11 +65,17 @@ export default function Board({user,onLogin}:{user:Account|null;onLogin:()=>void
     if(busy)return;
     setError("");setBusy(true);
     try{
-      const updated=await studyRequest<Post>(action,data);
-      if(action.startsWith("group."))setGroups(await studyRequest("group.list"));
-      else if(action==="post.new"){setWriting(false);select(updated.id);}
-      else if(action==="post.delete")select("");
-      else setDetail(updated);
+      if(action.startsWith("group.")){
+        const group=await studyRequest<Group>(action,data);
+        groupVersion.current++;
+        setGroups(old=>old.some(g=>g.id===group.id)?old.map(g=>g.id===group.id?group:g):[...old,group]);
+        setOpenGroup(group.id);
+      }else{
+        const updated=await studyRequest<Post>(action,data);
+        if(action==="post.new"){setWriting(false);setOffset(0);setQuery("");select(updated.id);}
+        else if(action==="post.delete")select("");
+        else setDetail(updated);
+      }
       form?.reset();
       edit(null);
     }catch(e){setError((e as Error).message);}
@@ -71,7 +87,7 @@ export default function Board({user,onLogin}:{user:Account|null;onLogin:()=>void
     void run(action,{...Object.fromEntries(new FormData(form)),...extra},form);
   }
   const q=query.trim().toLowerCase();
-  const visible=q?posts.filter(p=>`${p.title} ${p.body} ${p.author}`.toLowerCase().includes(q)):posts;
+  const visible=page.items;
 
   return <div className="board">
     <header className="workspace-heading board-heading">
@@ -88,15 +104,15 @@ export default function Board({user,onLogin}:{user:Account|null;onLogin:()=>void
     </form>}
 
     {!postId&&<>
-      <div className="board-toolbar"><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="🔍 제목·내용·작성자 검색" aria-label="게시글 검색"/><small>{visible.length}개의 글</small></div>
+      <div className="board-toolbar"><input type="search" value={query} maxLength={200} onChange={e=>{setQuery(e.target.value);setOffset(0);}} placeholder="🔍 제목·내용·작성자 검색" aria-label="게시글 검색"/><small>{loading?"검색 중…":`${page.total}개의 글`}</small></div>
       {loading?<div role="status" aria-label="게시글을 불러오는 중" className="post-list">{[0,1,2].map(i=><article className="post-card skeleton-block" key={i}><span className="skeleton"/><span className="skeleton"/><span className="skeleton short"/></article>)}</div>
       :!error&&!visible.length?<div className="empty-state"><span aria-hidden="true">💬</span><h3>{q?"검색 결과가 없어요":"아직 게시글이 없어요"}</h3><p>{q?"다른 검색어로 찾아보세요.":"첫 번째 글을 남겨 보세요!"}</p></div>
       :<ul className="post-list">{visible.map(post=><li key={post.id}><button className="post-card" onClick={()=>select(post.id)}>
         <span className="post-card-title">{post.title}</span>
         <span className="post-card-body">{post.body.replace(/\s+/g," ").slice(0,120)}</span>
-        <span className="post-card-meta"><Avatar name={post.author} size={22}/>{post.author}<span>·</span>{timeAgo(post.date)}{post.updated!==post.date&&<span>· 수정됨</span>}<span className="post-card-comments">💬 {post.comments.length}</span></span>
+        <span className="post-card-meta"><Avatar name={post.author} size={22}/>{post.author}<span>·</span>{timeAgo(post.date)}{post.updated!==post.date&&<span>· 수정됨</span>}<span className="post-card-comments">💬 {post.commentCount}</span></span>
       </button></li>)}</ul>}
-      {(offset>0||posts.length>=20)&&<nav className="lesson-pagination" aria-label="게시글 페이지"><button disabled={!offset||busy} onClick={()=>setOffset(offset-20)}>← 최신 글</button><span>{offset/20+1} 페이지</span><button disabled={posts.length<20||busy} onClick={()=>setOffset(offset+20)}>이전 글 →</button></nav>}
+      {(!loading&&page.total>20)&&<nav className="lesson-pagination" aria-label="게시글 페이지"><button disabled={!page.offset||busy} onClick={()=>setOffset(page.offset-20)}>← 최신 글</button><span>{Math.floor(page.offset/20)+1} / {Math.ceil(page.total/20)} 페이지</span><button disabled={page.offset+20>=page.total||busy} onClick={()=>setOffset(page.offset+20)}>이전 글 →</button></nav>}
     </>}
 
     {postId&&<button className="link-button board-back" onClick={()=>select("")}>← 목록으로</button>}
@@ -131,7 +147,7 @@ export default function Board({user,onLogin}:{user:Account|null;onLogin:()=>void
           {group.joined?<button onClick={()=>setOpenGroup(openGroup===group.id?"":group.id)} aria-expanded={openGroup===group.id}>{openGroup===group.id?"채팅 닫기":"💬 채팅"}</button>:<button className="primary-button" disabled={busy} onClick={()=>void run("group.join",{id:group.id})}>참여하기</button>}
         </div>
         {group.joined&&openGroup===group.id&&<div className="chat">
-          <div className="chat-log" role="log" aria-live="polite">{group.messages?.length?group.messages.map(m=><div key={m.id} className={`chat-msg${m.author===user.nickname?" mine":""}`}>{m.author!==user.nickname&&<small>{m.author}</small>}<p className="preserve-lines">{m.body}</p><time>{timeAgo(m.date)}</time></div>):<p className="empty-inline">첫 메시지를 보내 보세요.</p>}<div ref={chatEnd}/></div>
+          <div className="chat-log" role="log" aria-live="polite">{group.messages?.length?group.messages.map(m=><div key={m.id} className={`chat-msg${m.mine?" mine":""}`}>{!m.mine&&<small>{m.author}</small>}<p className="preserve-lines">{m.body}</p><time>{timeAgo(m.date)}</time></div>):<p className="empty-inline">첫 메시지를 보내 보세요.</p>}<div ref={chatEnd}/></div>
           <form className="comment-form" onSubmit={event=>submit(event,"group.chat",{id:group.id})}><input name="body" aria-label="메시지" required maxLength={1000} placeholder="메시지 입력"/><button className="primary-button" disabled={busy}>보내기</button></form>
         </div>}
       </article>)}</div>}

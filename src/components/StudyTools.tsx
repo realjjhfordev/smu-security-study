@@ -4,14 +4,14 @@ import {curriculum,sections} from "@/content/curriculum";
 import {glossary} from "@/content/glossary";
 import {findSections} from "@/lib/lesson-search";
 import {dailyQuestions,daysUntil,koreaDate,streak} from "@/lib/daily";
-import type {QuestionAttempt} from "@/lib/practice";
+import {practiceStats,type QuestionAttempt} from "@/lib/practice";
 import {studyRequest} from "@/lib/study-client";
 import type {PlanState} from "@/lib/study-types";
 import {useCatalog} from "./Catalog";
 import InlineText from "./InlineText";
 
 /* ---------- Dashboard: D-day, streak, today's questions ---------- */
-export function DailyPanel({userId,attempts,weak,onQuestion,onPlanner}:{userId:string;attempts:QuestionAttempt[];weak:string[];onQuestion:(id:string)=>void;onPlanner:()=>void}) {
+export function DailyPanel({userId,attempts,onQuestion,onPlanner}:{userId:string;attempts:QuestionAttempt[];onQuestion:(id:string)=>void;onPlanner:()=>void}) {
   const {questions,questionById}=useCatalog();
   const [exam,setExam]=useState<string|null|undefined>(undefined);
   useEffect(()=>{
@@ -21,8 +21,10 @@ export function DailyPanel({userId,attempts,weak,onQuestion,onPlanner}:{userId:s
   },[]);
   const today=koreaDate();
   const run=streak(attempts,today);
-  // Freeze today's pick at first render so solving one doesn't reshuffle the list.
-  const picks=useMemo(()=>dailyQuestions(questions.map(q=>q.id),attempts,weak,userId+":"+today),[userId,today,questions.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const picks=useMemo(()=>{
+    const beforeToday=attempts.filter(attempt=>koreaDate(attempt.date)<today);
+    return dailyQuestions(questions.map(q=>q.id),beforeToday,practiceStats(beforeToday).weak,userId+":"+today);
+  },[userId,today,questions,attempts]);
   const solvedToday=new Set(attempts.filter(a=>koreaDate(a.date)===today).map(a=>a.questionId));
   const left=exam?daysUntil(exam,today):null;
   return <section className="daily-panel" aria-label="오늘의 학습">

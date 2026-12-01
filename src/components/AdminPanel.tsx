@@ -20,16 +20,29 @@ function Bars({days,field,label}:{days:Day[];field:"attempts"|"users"|"signups";
 
 export default function AdminPanel({onQuestion}:{onQuestion:(id:string)=>void}) {
   const [stats,setStats]=useState<Stats|null>(null),[reports,setReports]=useState<Report[]>([]),[filter,setFilter]=useState<"open"|"resolved"|"all">("open"),[error,setError]=useState("");
-  const load=()=>Promise.all([studyRequest<Stats>("admin.stats"),studyRequest<Report[]>("admin.reports")]).then(([s,r])=>{setStats(s);setReports(r);}).catch(e=>setError((e as Error).message));
+  const [busy,setBusy]=useState(false);
+  async function load() {
+    setError("");setBusy(true);
+    try {
+      const [summary,rows]=await Promise.all([studyRequest<Stats>("admin.stats"),studyRequest<Report[]>("admin.reports")]);
+      setStats(summary);setReports(rows);
+    } catch(e){setError((e as Error).message);}
+    finally{setBusy(false);}
+  }
   useEffect(()=>{void load();},[]);
   async function update(report:Report,status:Report["status"]){
-    const note=status==="resolved"?window.prompt("처리 메모 (선택)",report.note??"")??report.note:report.note;
-    try{const next=await studyRequest<Report>("admin.report",{id:report.id,status,note});setReports(rs=>rs.map(r=>r.id===next.id?{...r,...next}:r));setStats(s=>s&&{...s,openReports:s.openReports+(status==="open"?1:-1)});}
-    catch(e){setError((e as Error).message);}
+    if(busy)return;
+    const note=status==="resolved"?window.prompt("처리 메모 (선택)",report.note??""):report.note;
+    if(note===null)return;
+    setError("");setBusy(true);
+    try {
+      await studyRequest("admin.report",{id:report.id,status,note});
+      await load();
+    } catch(e){setError((e as Error).message);setBusy(false);}
   }
   const shown=reports.filter(r=>filter==="all"||r.status===filter);
   return <>
-    <header className="workspace-heading"><p className="eyebrow">ADMIN</p><h1>운영 대시보드</h1><p>가입자와 학습 활동, 문제 오류 신고를 한눈에 확인해요. <button className="link-button" onClick={()=>void load()}>새로고침</button></p></header>
+    <header className="workspace-heading"><p className="eyebrow">ADMIN</p><h1>운영 대시보드</h1><p>가입자와 학습 활동, 문제 오류 신고를 한눈에 확인해요. <button className="link-button" disabled={busy} onClick={()=>void load()}>새로고침</button></p></header>
     {error&&<p role="alert">{error}</p>}
     {!stats?<div className="stat-grid">{[0,1,2,3].map(i=><article key={i}><span className="skeleton"/><span className="skeleton skeleton-stat"/></article>)}</div>:<>
       <div className="stat-grid">
@@ -55,7 +68,7 @@ export default function AdminPanel({onQuestion}:{onQuestion:(id:string)=>void}) 
         <p className="admin-report-question">{r.question.replace(/\s+/g," ").slice(0,120)}</p>
         {r.body&&<p className="preserve-lines">“{r.body}”</p>}
         {r.note&&<p className="admin-note">처리 메모: {r.note}</p>}
-        <div className="row-actions"><button onClick={()=>onQuestion(r.questionId)}>문제 보기</button>{r.status==="open"?<button className="primary-button" onClick={()=>void update(r,"resolved")}>처리 완료</button>:<button onClick={()=>void update(r,"open")}>다시 열기</button>}</div>
+        <div className="row-actions"><button onClick={()=>onQuestion(r.questionId)}>문제 보기</button>{r.status==="open"?<button className="primary-button" disabled={busy} onClick={()=>void update(r,"resolved")}>처리 완료</button>:<button disabled={busy} onClick={()=>void update(r,"open")}>다시 열기</button>}</div>
       </div>):<p className="empty">{filter==="open"?"처리할 신고가 없어요. 🎉":"신고가 없어요."}</p>}
     </article>
   </>;
