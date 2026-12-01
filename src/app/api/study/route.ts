@@ -4,7 +4,7 @@ import {NextRequest, NextResponse} from "next/server";
 import {sections} from "@/content/curriculum";
 import {questions, questionById, type QuestionAttempt} from "@/lib/question-bank";
 import {confidences, type Account, type Feedback} from "@/lib/study-client";
-import type {AIResult, Challenge, Exam, PlanConfig, PlanState, Post} from "@/lib/study-types";
+import type {AIResult, Challenge, Exam, Group, PlanConfig, PlanState, Post, PostPage} from "@/lib/study-types";
 import {all, atomic, get, put, query, remove} from "@/lib/server/database";
 import {feedback,publicCatalog} from "@/lib/server/catalog";
 import {previewQuestions} from "@/lib/preview";
@@ -16,7 +16,8 @@ import {acceptablePassword} from "@/lib/password-strength";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const cookie = "smu_session";
-const ttl = 7 * 86400;
+const idleMs = 30 * 60 * 1000;
+const absoluteMs = 8 * 60 * 60 * 1000;
 const hash = (value:string) => createHash("sha256").update(value).digest("hex");
 const derive = promisify(scrypt);
 class Failure extends Error {
@@ -64,7 +65,12 @@ function draw(industrial:boolean,count:number) {
 }
 type StoredChallenge = {id:string;owner:Account;invite:string;guest?:Account;ids:string[];date:string;entries:Record<string,{answers:number[];confidences?:string[];submitted:boolean;score?:number;submittedAt?:string}>; feedback?:Feedback[]};
 type StoredAI = AIResult & {answer?:number};
-type StoredGroup = {id:string;owner:string;name:string;members:string[];messages:{id:string;author:string;body:string;date:string}[]};
+type StoredGroup = {id:string;owner:string;name:string;members:string[];messages:{id:string;author:string;senderId?:string;body:string;date:string}[]};
+function groupView(group:StoredGroup,actor:string):Group {
+  const joined=group.members.includes(actor);
+  return {id:group.id,name:group.name,owner:group.owner,members:group.members.length,joined,
+    messages:joined?group.messages.map(({senderId,...message})=>({...message,mine:senderId===actor})):undefined};
+}
 const result = (body:unknown) => NextResponse.json(body,{headers:{"Cache-Control":"no-store"}});
 function challengeView(c:StoredChallenge, actor:string):Challenge & {invite?:string} {
   const entry = c.entries[actor];
@@ -153,7 +159,16 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
     const details=feedback(questionId);
     return {attempt:{id:"preview:"+questionId,questionId,choice,confidence,correct:choice===details.answer,date:now()},feedback:details};
   }
-  if (action === "posts") return (await all<Post>("post")).reverse().slice(integer(data.offset??0,0,100000),Number(data.offset??0)+20);
+  if (action === "posts" || action === "posts.page") {
+    const offset=integer(data.offset??0,0,100000);
+    const posts=(await all<Post>("post")).reverse();
+    if(action==="posts")return posts.slice(offset,offset+20);
+    const search=text(data.search??"",0,200).toLowerCase();
+    const matches=search?posts.filter(post=>[post.title,post.body,post.author].some(field=>field.toLowerCase().includes(search))):posts;
+    const start=Math.min(offset,Math.max(0,Math.floor((matches.length-1)/20)*20));
+    const items=matches.slice(start,start+20).map(({comments,...post})=>({...post,commentCount:comments.length}));
+    return {items,total:matches.length,offset:start} satisfies PostPage;
+  }
   ensure(user,"로그인 후 이용해 주세요.",401);
   const owner = user.id;
   if (action.startsWith("ai.")) return ai(action,data,owner);
@@ -373,14 +388,11 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
         await put("challenge",challenge.id,challenge.owner.id,challenge);
         return challengeView(challenge,owner);
       }
-      case "group.list": return (await all<StoredGroup>("group")).map(g=>({
-        id:g.id,name:g.name,owner:g.owner,members:g.members.length,joined:g.members.includes(owner),
-        messages:g.members.includes(owner)?g.messages:undefined,
-      }));
+      case "group.list": return (await all<StoredGroup>("group")).map(group=>groupView(group,owner));
       case "group.new": {
         const group:StoredGroup={id:randomUUID(),owner,name:text(data.name,2,60),members:[owner],messages:[]};
         await put("group",group.id,owner,group);
-        return {};
+        return groupView(group,owner);
       }
       case "group.join":
       case "group.chat": {
@@ -390,10 +402,10 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
           if(!group.members.includes(owner)) group.members.push(owner);
         } else {
           ensure(group.members.includes(owner),"가입한 사람만 채팅을 이용할 수 있어요.",403);
-          group.messages.push({id:randomUUID(),author:user.nickname,body:text(data.body,1,1000),date:now()});
+          group.messages.push({id:randomUUID(),author:user.nickname,senderId:owner,body:text(data.body,1,1000),date:now()});
         }
         await put("group",group.id,group.owner,group);
-        return {};
+        return groupView(group,owner);
       }
       default: throw new Failure("지원하지 않는 요청이에요.",404);
     }
@@ -439,8 +451,18 @@ async function admin(action:string,data:Record<string,unknown>) {
   });
 }
 
+const aiDailyLimit=10;
 async function ai(action:string,data:Record<string,unknown>,owner:string) {
-  if(action==="ai.list") return (await all<StoredAI>("ai",owner)).map(aiView);
+  if(action==="ai.history"){
+    const used=await get<number>("ai-quota",owner+":"+koreaDay(),owner)??0;
+    return {records:(await all<StoredAI>("ai",owner)).map(aiView),used,limit:aiDailyLimit};
+  }
+  if(action==="ai.list"){
+    if(data.attemptId===undefined)return (await all<StoredAI>("ai",owner)).map(aiView);
+    const attemptId=id(data.attemptId);
+    const items=await Promise.all(["explain","question"].map(kind=>get<StoredAI>("ai",owner+":"+attemptId+":"+kind,owner)));
+    return items.flatMap(item=>item?[aiView(item)]:[]);
+  }
   if(action==="ai.grade") return atomic(async()=>{
     const record=await get<StoredAI>("ai",id(data.id),owner);
     ensure(record?.kind==="question"&&record.answer&&record.explanation,"보완문제를 찾을 수 없어요.",404);
@@ -466,16 +488,19 @@ async function ai(action:string,data:Record<string,unknown>,owner:string) {
   ensure(apiKey&&model&&/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(model),"AI 연결을 설정하면 추가 학습을 사용할 수 있어요. 기본 해설은 계속 볼 수 있어요.",503);
   const day=koreaDay();
   const lockId=randomUUID();
-  await atomic(async()=>{
+  const cached=await atomic(async()=>{
+    const saved=await get<StoredAI>("ai",key,owner);
+    if(saved)return saved;
     const lock=await get<{id:string;time:number}>("ai-lock",owner,owner);
     ensure(!lock||Date.now()-lock.time>50000,"이미 생성 중이에요. 잠시 뒤 확인해 주세요.",409);
     const count=await get<number>("ai-quota",owner+":"+day,owner)??0;
     const total=await get<number>("ai-quota","total:"+day,"system")??0;
-    ensure(count<10&&total<100,"오늘 생성 한도에 도달했어요.",429);
+    ensure(count<aiDailyLimit&&total<100,"오늘 생성 한도에 도달했어요.",429);
     await put("ai-lock",owner,owner,{id:lockId,time:Date.now()});
     await put("ai-quota",owner+":"+day,owner,count+1);
     await put("ai-quota","total:"+day,"system",total+1);
   });
+  if(cached)return aiView(cached);
   try {
     const q=questionById.get(attempt.questionId)!;
     const explanation={type:"STRING"};
@@ -514,6 +539,7 @@ async function ai(action:string,data:Record<string,unknown>,owner:string) {
     await put("ai",key,owner,record);
     return aiView(record);
   } catch (error) {
+    if(error instanceof Error&&error.name==="TimeoutError")throw new Failure("AI 응답 시간이 초과됐어요. 잠시 뒤 다시 시도해 주세요.",504);
     if(error instanceof Failure&&error.status!==400)throw error;
     throw new Failure("AI 응답을 저장하지 못했어요. 다시 시도해 주세요.",502);
   } finally {
@@ -597,18 +623,25 @@ export async function POST(request:NextRequest) {
       const session=randomBytes(32).toString("base64url");
       await atomic(async()=>{
         // A password reset may have completed while scrypt was running.
-        const inserted=await query("INSERT INTO sessions(hash,owner,expires) SELECT ?,id,? FROM accounts WHERE id=? AND password=?",hash(session),Date.now()+ttl*1000,String(account.id),String(account.password));
+        const inserted=await query("INSERT INTO sessions(hash,owner,expires) SELECT ?,id,? FROM accounts WHERE id=? AND password=?",hash(session),Date.now()+idleMs,String(account.id),String(account.password));
         ensure(inserted.changes===1,"이메일 또는 비밀번호를 확인해 주세요.",401);
+        await query("DELETE FROM session_deadlines WHERE absolute_end<=?",Date.now());
+        await query("DELETE FROM sessions WHERE expires<=?",Date.now());
+        await query("INSERT INTO session_deadlines(hash,absolute_end) VALUES(?,?)",hash(session),Date.now()+absoluteMs);
         await remove("login-limit",limit,"system");
         if(token) await query("DELETE FROM sessions WHERE hash=?",hash(token));
       });
       const response=result({});
-      response.cookies.set(cookie,session,{httpOnly:true,sameSite:"lax",secure:origin?.startsWith("https:")??request.nextUrl.protocol==="https:",path:"/",maxAge:ttl});
+      response.cookies.set(cookie,session,{httpOnly:true,sameSite:"lax",secure:origin?.startsWith("https:")??request.nextUrl.protocol==="https:",path:"/"});
       return response;
     }
-    const row=token?(await query("SELECT accounts.id, accounts.nickname, accounts.email FROM sessions JOIN accounts ON accounts.id=sessions.owner WHERE hash=? AND expires>?",hash(token),Date.now())).rows[0]:undefined;
+    if(action==="session.activity" && token){
+      await query("UPDATE sessions SET expires=? WHERE hash=? AND expires>? AND EXISTS (SELECT 1 FROM session_deadlines WHERE hash=sessions.hash AND absolute_end>?)",Date.now()+idleMs,hash(token),Date.now(),Date.now());
+    }
+    const row=token?(await query("SELECT accounts.id, accounts.nickname, accounts.email FROM sessions JOIN accounts ON accounts.id=sessions.owner JOIN session_deadlines ON session_deadlines.hash=sessions.hash WHERE sessions.hash=? AND expires>? AND absolute_end>?",hash(token),Date.now(),Date.now())).rows[0]:undefined;
     // Keep the email out of the Account object: accounts are embedded in shared records (challenges).
     const user:Account|undefined=row?{id:String(row.id),nickname:String(row.nickname)}:undefined;
+    if(action==="session.check"||action==="session.activity")return result({user:user??null});
     const email=row?String(row.email):"";
     if(action==="profile"&&!user) return result({user:null,attempts:[],completed:[],bookmarks:[],admin:false});
     return result(await dispatch(action,data,user??null,email));

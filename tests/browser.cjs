@@ -95,8 +95,10 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:3211';
  const ranking=page.locator('details').filter({has:page.getByText('과목별 추천 우선순위',{exact:true})});
  await ranking.locator('summary').click();
  for (const subject of subjects) {
-   await ranking.getByRole('listitem').filter({hasText:subject+' · 입력 0점'}).waitFor();
+   await ranking.getByRole('listitem').filter({hasText:subject+' · 최근 모의고사 0점'}).waitFor();
  }
+ await page.getByLabel(subjects[0],{exact:true}).fill('75');
+ await ranking.getByRole('listitem').filter({hasText:subjects[0]+' · 직접 입력 75점'}).waitFor();
  await page.getByRole('button',{name:'학습 계획 저장'}).click();
  await page.getByText('계정에 학습 계획을 저장했어요.').waitFor();
  await page.reload();
@@ -105,6 +107,39 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:3211';
  for(const name of ['문제풀이','복습·분석','AI 학습','도전장','게시판']) {
    await menu.getByRole('button',{name,exact:true}).click();
    await page.locator('.workspace-body h1').first().waitFor();
+ }
+ // Use the disposable server's SQLite path to exercise expiry boundaries without waiting eight hours.
+ if(process.env.STUDY_DB_PATH){
+   assert.ok(['127.0.0.1','localhost','[::1]'].includes(new URL(base).hostname));
+   const {DatabaseSync}=require('node:sqlite');
+   const {createHash}=require('node:crypto');
+   const db=new DatabaseSync(process.env.STUDY_DB_PATH,{enableForeignKeyConstraints:true});
+   const api=(action,data={})=>page.request.post(base+'/api/study',{data:{action,data}});
+   try{
+     for(const reason of ['idle','absolute','legacy']){
+       assert.equal((await api('login',{email,password})).status(),200);
+       await visit('/?view=모의고사');
+       await page.getByRole('heading',{name:'새 모의고사'}).waitFor();
+       const cookie=(await page.context().cookies()).find(c=>c.name==='smu_session');
+       assert.equal(cookie.expires,-1);
+       const hash=createHash('sha256').update(cookie.value).digest('hex');
+       const idleUntil=()=>Number(db.prepare('SELECT expires FROM sessions WHERE hash=?').get(hash).expires);
+       const soon=Date.now()+60000;
+       assert.ok(Math.abs(idleUntil()-Date.now()-1800000)<10000);
+       const absoluteEnd=Number(db.prepare('SELECT absolute_end FROM session_deadlines WHERE hash=?').get(hash).absolute_end);
+       assert.ok(Math.abs(absoluteEnd-Date.now()-28800000)<10000);
+       db.prepare('UPDATE sessions SET expires=? WHERE hash=?').run(soon,hash);
+       await api('session.check');await api('exam.list');assert.equal(idleUntil(),soon);
+       assert.ok((await (await api('session.activity')).json()).user);assert.ok(idleUntil()>soon);
+       if(reason==='idle')db.prepare('UPDATE sessions SET expires=0 WHERE hash=?').run(hash);
+       if(reason==='absolute')db.prepare('UPDATE session_deadlines SET absolute_end=0 WHERE hash=?').run(hash);
+       if(reason==='legacy')db.prepare('DELETE FROM session_deadlines WHERE hash=?').run(hash);
+       assert.equal((await (await api('session.activity')).json()).user,null);
+       assert.equal((await api('exam.list')).status(),401);
+       await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+       await page.getByRole('heading',{name:'로그인 후 이용할 수 있어요'}).waitFor();
+     }
+   }finally{db.close();}
  }
  assert.deepEqual(errors,[]);
  console.log('PASS: signup, password reset, login, practice/full mock results, saved plan, URL refresh/back/forward, headings, TOC, search, filters, empty state, completion persistence, tabs, invalid IDs, boundaries, mobile overflow, runtime errors');

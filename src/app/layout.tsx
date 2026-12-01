@@ -48,7 +48,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {children}
         <footer className="site-footer container">
           <span>정보보안기사 필기 학습 플랫폼</span>
-          <span>상명대 캡스톤 프로젝트 · UI 체험판</span>
+          <span>상명대 캡스톤 프로젝트</span>
         </footer>
       </body>
     </html>

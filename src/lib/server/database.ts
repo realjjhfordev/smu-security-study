@@ -21,6 +21,7 @@ function schema(orderColumn:string) {
     CREATE TABLE IF NOT EXISTS sessions (
       hash TEXT PRIMARY KEY, owner TEXT NOT NULL, expires BIGINT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS session_deadlines (hash TEXT PRIMARY KEY, absolute_end BIGINT NOT NULL);
     CREATE TABLE IF NOT EXISTS records (
       ${orderColumn}
       kind TEXT NOT NULL, id TEXT NOT NULL, owner TEXT NOT NULL, value TEXT NOT NULL,
