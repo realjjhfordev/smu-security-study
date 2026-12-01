@@ -1,3 +1,4 @@
+import {fullExamCount, subjectNames, subjectOf} from "./exam";
 import {sections} from "../content/curriculum";
 import type {QuestionAttempt} from "./practice";
 import type {PublicQuestion} from "./study-client";
@@ -9,8 +10,6 @@ export const studyGoals = [
   {name:"고득점", accuracy:90, reviews:2, mocks:3, reviewShare:0.40},
 ];
 
-export const subjectNames = ["정보보안 일반", "시스템 보안", "네트워크 보안", "애플리케이션 보안", "정보보호 관리 및 법규"];
-const subjectOf = (part:number) => Math.max(0, part - 3);
 const day = (date:string) => Math.floor(Date.parse(date) / 86400000);
 const attemptDay = (date:string) => Math.floor((Date.parse(date) + 9 * 3600000) / 86400000);
 
@@ -150,7 +149,7 @@ export function buildStudyPlan({
   }
 
   // Reserve at most a quarter of total time, on separate late study days.
-  const fullCount = industrial ? 80 : 100;
+  const fullCount = fullExamCount(industrial);
   const fullMinutes = fullCount * 1.5;
   let mockBudget = Math.floor(days.length * minutes / 4);
   let mocks = 0;

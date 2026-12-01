@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {studyRequest} from "@/lib/study-client";
 import type {Exam} from "@/lib/study-types";
-import {subjectNames} from "@/lib/study-plan";
+import {examVerdict, fullExamCount, subjectNames} from "@/lib/exam";
 import {useCatalog} from "./Catalog";
 import InlineText from "./InlineText";
 
@@ -12,6 +12,7 @@ export default function MockExam({initialIndustrial=false}:{initialIndustrial?:b
  const [busy,setBusy]=useState(false);
  const [history,save]=useState<Exam[]>([]),[ready,setReady]=useState(false),[error,setError]=useState("");
  const [industrial,setIndustrial]=useState(initialIndustrial),[count,setCount]=useState("20");
+ const [loadAttempt,retryLoad]=useState(0);
  const [active,open]=useState(""),[confirming,confirm]=useState(false);
  useEffect(()=>{
   let mounted=true;
@@ -35,7 +36,7 @@ export default function MockExam({initialIndustrial=false}:{initialIndustrial?:b
   window.addEventListener("popstate",restore);
   window.addEventListener("focus",sync);
   return ()=>{mounted=false;window.removeEventListener("popstate",restore);window.removeEventListener("focus",sync);};
- },[]);
+ },[loadAttempt]);
  const current=history.find(e=>e.id===active);
  const pool=questions.filter(q=>!industrial||q.partId<=6).length;
  const n=Number(count),allowed=/^\d+$/.test(count)&&Number.isSafeInteger(n)&&n>0&&n<=pool;
@@ -68,23 +69,23 @@ export default function MockExam({initialIndustrial=false}:{initialIndustrial?:b
  const answered=current?.answers.filter(Boolean).length??0;
  const score=current?.submitted?Math.round(correct*1000/current.ids.length)/10:0;
  const subjectRates=current?.subjects?.map(r=>({...r,rate:r.total?Math.round(r.correct*100/r.total):0}))??[];
- const passed=current?.submitted&&score>=60&&subjectRates.every(r=>r.total===0||r.rate>=40);
+ const verdict=current ? examVerdict(current) : "practice";
  return <div className="mock">
  <header className="workspace-heading"><p className="eyebrow">MOCK EXAM</p><h1>랜덤 모의고사</h1><p>단원별 문제은행에서 원하는 수만큼 뽑아 한 회차로 풀어요.</p></header>
- {error&&<p role="alert" className="form-error">{error}</p>}
+ {error&&<div role="alert" className="form-error">{error} {!ready&&<button onClick={()=>{setError("");retryLoad(i=>i+1);}}>다시 불러오기</button>}</div>}
  {!current?<><form className="panel" onSubmit={e=>{e.preventDefault();start();}}>
  <h2>새 모의고사</h2><div className="plan-fields"><label>시험 범위<select value={industrial?"6":"7"} onChange={e=>setIndustrial(e.target.value==="6")}><option value="7">정보보안기사 · PART 1–7</option><option value="6">정보보안산업기사 · PART 1–6</option></select></label>
  <label>문항 수<input type="text" inputMode="numeric" value={count} onChange={e=>setCount(e.target.value)} aria-describedby="mock-range"/></label></div>
- <div className="actions mock-presets" role="group" aria-label="빠른 선택">{[["10","가볍게 10"],["20","20문항"],["40","40문항"],[industrial?"80":"100",industrial?"실전 80":"실전 100"]].map(([v,l])=><button type="button" key={v} aria-pressed={count===v} className={count===v?"active-chip":""} onClick={()=>setCount(v)}>{l}</button>)}</div>
- <p id="mock-range" className="mock-hint">1부터 {pool}까지 입력할 수 있어요. 실제 필기는 {industrial?"4과목 80":"5과목 100"}문항, 과목당 20문항이에요. 예상 소요 약 {allowed?Math.ceil(n*1.2):0}분.</p><button className="primary-button" disabled={!allowed||!ready||busy}>📝 모의고사 시작</button></form>
+ <div className="actions mock-presets" role="group" aria-label="빠른 선택">{[["10","가볍게 10"],["20","20문항"],["40","40문항"],[String(fullExamCount(industrial)),`실전 ${fullExamCount(industrial)}`]].map(([v,l])=><button type="button" key={v} aria-pressed={count===v} className={count===v?"active-chip":""} onClick={()=>setCount(v)}>{l}</button>)}</div>
+ <p id="mock-range" className="mock-hint">1부터 {pool}까지 입력할 수 있어요. 실전 {fullExamCount(industrial)}문항을 선택하면 과목마다 20문항씩 풀고 합격 기준을 확인할 수 있어요. 예상 소요 약 {allowed?Math.ceil(n*(n===fullExamCount(industrial)?1.5:1.2)):0}분.</p><button className="primary-button" disabled={!allowed||!ready||busy}>📝 모의고사 시작</button></form>
  <section className="panel"><h2>내 모의고사</h2>{history.length===0?<p className="empty-inline">아직 응시한 회차가 없어요. 20문항부터 가볍게 시작해 보세요.</p>:<ul className="mock-history">{history.map((e,i)=>{const pct=e.submitted&&e.correct!==undefined?Math.round(e.correct*1000/e.ids.length)/10:null;return <li key={e.id}><button className="challenge-card" onClick={()=>select(e.id)}>
-  <span className={`mock-score${pct===null?" pending":pct>=60?" pass":" fail"}`}>{pct===null?"…":Math.round(pct)}</span>
+  <span className={`mock-score${pct===null?" pending":" "+examVerdict(e)}`}>{pct===null?"…":pct}</span>
   <span className="challenge-card-main"><b>{history.length-i}회차 · {e.industrial?"산업기사":"기사"} {e.ids.length}문항</b><small>{new Date(e.date).toLocaleDateString("ko-KR")}{pct!==null?` · ${e.correct}/${e.ids.length} 정답`:` · ${e.answers.filter(Boolean).length}/${e.ids.length} 응답`}</small></span>
   <span className={`status-badge ${pct===null?"todo":"done"}`}>{pct===null?"이어서 풀기":"결과 보기"}</span></button></li>;})}</ul>}</section></>:
  question&&<><button className="link-button board-back" onClick={()=>select("")}>← 회차 목록</button>
- {current.submitted?<section className={`panel mock-result ${passed?"pass":"fail"}`}>
+ {current.submitted?<section className={`panel mock-result ${verdict}`}>
   <div className="mock-ring" style={{["--p" as string]:score}}><span>{score}<small>점</small></span></div>
-  <div className="mock-result-main"><span className={`status-badge ${passed?"done":"todo"}`}>{passed?"합격권 🎉":"조금만 더!"}</span><h2>{correct} / {current.ids.length} 정답</h2><p>합격 기준: 평균 60점 이상, 과목별 40점 이상(과락). 미응답 {current.ids.length-answered}문항.</p>
+  <div className="mock-result-main"><span className={`status-badge ${verdict==="pass"?"done":"todo"}`}>{verdict==="practice"?"연습 결과":verdict==="pass"?"합격권 🎉":"합격 기준 미달"}</span><h2>{correct} / {current.ids.length} 정답</h2><p>{verdict==="practice"?"과목별 20문항으로 구성된 실전 회차에서 합격 기준을 확인할 수 있어요.":"합격 기준은 평균 60점 이상, 각 과목 40점 이상이에요."} 미응답 {current.ids.length-answered}문항.</p>
    {subjectRates.length>0&&<ul className="subject-bars">{subjectRates.map(r=><li key={r.subject}><span>{subjectNames[r.subject]}</span><span className="bar"><span style={{width:`${r.rate}%`}} className={r.rate<40?"low":r.rate<60?"mid":"high"}/></span><b>{r.rate}%</b><small>{r.correct}/{r.total}</small></li>)}</ul>}
   </div></section>
  :<section className="panel mock-progress"><div><b>{answered} / {current.ids.length}</b> 문항 응답</div><progress max={current.ids.length} value={answered}/></section>}

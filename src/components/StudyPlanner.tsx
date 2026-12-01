@@ -5,7 +5,8 @@ import type {Exam,PlanConfig,PlanState} from "@/lib/study-types";
 import {studyRequest} from "@/lib/study-client";
 import {useCatalog} from "./Catalog";
 
-import {buildStudyPlan, studyGoals as goals, subjectNames, studyDates, taskKey, taskName, type StudyTask} from "@/lib/study-plan";
+import {recentSubjectResults, subjectNames} from "@/lib/exam";
+import {buildStudyPlan, studyGoals as goals, studyDates, taskKey, taskName, type StudyTask} from "@/lib/study-plan";
 
 const source = "https://www.cq.or.kr/qh_quagm03_001.do";
 const rounds = [
@@ -57,7 +58,7 @@ export default function StudyPlanner({attempts,completed,onPractice,onConcept,on
   useEffect(()=>{
     let active=true;
     studyRequest<Exam[]>("exam.list").then(exams=>{
-      if(active)setExamScores(exams.find(exam=>exam.submitted&&exam.industrial===config.industrial)?.subjects??[]);
+      if(active)setExamScores(recentSubjectResults(exams,config.industrial));
     }).catch(e=>{if(active)warn(e.message);});
     return ()=>{active=false;};
   },[config.industrial]);
@@ -90,7 +91,7 @@ export default function StudyPlanner({attempts,completed,onPractice,onConcept,on
   const plan=useMemo(()=>{
     const dates=validMinutes&&validTarget&&validDate(config.exam)?studyDates(config,today):[];
     const priorities=scores.map((score,i)=>{
-      const recent=examScores.find(row=>row.subject===i&&row.total>=3);
+      const recent=examScores.find(row=>row.subject===i);
       return score??(recent?Math.round(recent.correct*100/recent.total):null);
     });
     return buildStudyPlan({industrial:config.industrial, goalIndex:config.goal, dates, minutes:config.minutes, attempts, completed, scores:priorities, questions, target:config.target,history:saved?.done});
@@ -124,7 +125,7 @@ export default function StudyPlanner({attempts,completed,onPractice,onConcept,on
     {(!planMatches||!saved?.days)&&unassigned&&<p role="status">미배정 {unassigned}. 공부 가능 시간이나 날짜 간격에 맞지 않은 활동이에요.</p>}
     {plan.missingQuestions.length>0&&<p>등록 문항 없음 · {plan.missingQuestions.join(", ")}. 개념 요약으로 확인하세요.</p>}
     <div className="actions"><button disabled={busy||!ready||!plan.days.length} onClick={()=>void savePlan()}>학습 계획 저장</button>{planMatches&&<button disabled={busy} onClick={()=>setPreview(true)}>남은 일정 다시 추천</button>}</div>{notice&&<p role="status">{notice}</p>}
-    {examScores.length>0&&<p>직접 입력한 점수가 없는 과목은 최근 모의고사의 과목별 결과를 사용해요 (최소 3문항).</p>}
+    {examScores.length>0&&<p>직접 입력한 점수가 없는 과목은 해당 과목을 3문항 이상 푼 가장 최근 회차의 점수를 사용해요.</p>}
     <details><summary>과목별 추천 우선순위</summary><ol>{plan.subjects.map(s=><li key={s.index}>{s.name} · {s.score!==null?`입력 ${s.score}점 · `:""}{s.accuracy!==null?`최근 정답률 ${s.accuracy}% (${s.tried}문항) · 복습 대상 ${s.weak}문항`:"풀이 기록 없음"}{s.risk===0?" · 과락 위험":s.risk<=2?" · 우선 보완":""}</li>)}</ol></details>
   </>}
   </section>

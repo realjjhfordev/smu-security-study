@@ -190,7 +190,7 @@ html[data-theme=dark] .form-error{background:#3a1512;color:#ff9a8f}html[data-the
 /* Mock exam */
 .mock-presets{margin:-4px 0 6px}.mock-presets button{padding:7px 12px;font-size:12px}.mock-hint{font-size:12px!important}
 .mock-history{list-style:none;padding:0;margin:0;display:grid;gap:8px}
-.mock-score{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;flex-shrink:0}.mock-score.pass{background:#ecfdf3;color:#067647}.mock-score.fail{background:#fef3f2;color:#d92d20}.mock-score.pending{background:var(--soft);color:var(--muted)}
+.mock-score{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;flex-shrink:0}.mock-score.pass{background:#ecfdf3;color:#067647}.mock-score.fail{background:#fef3f2;color:#d92d20}.mock-score.pending,.mock-score.practice{background:var(--soft);color:var(--muted)}
 .mock-result{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.mock-result.pass{border-color:#a6d9b5}.mock-result.fail{border-color:#f5d0a9}
 .mock-ring{--p:0;width:130px;height:130px;border-radius:50%;background:conic-gradient(var(--sm-blue) calc(var(--p)*1%),var(--soft) 0);display:grid;place-items:center;flex-shrink:0}.mock-ring span{width:100px;height:100px;border-radius:50%;background:var(--surface,#fff);display:grid;place-items:center;font-size:30px;font-weight:800;color:var(--sm-blue);letter-spacing:-.04em}.mock-ring small{font-size:12px;margin-left:2px}
 .mock-result.pass .mock-ring{background:conic-gradient(#1f7a46 calc(var(--p)*1%),var(--soft) 0)}.mock-result.pass .mock-ring span{color:#1f7a46}
