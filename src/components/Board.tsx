@@ -65,7 +65,7 @@ export default function Board({user,onLogin}:{user:Account|null;onLogin:()=>void
     {user?<form className="panel auth-form" onSubmit={event=>submit(event,"post.new")}>
       <h2>게시글 쓰기</h2><label>제목<input name="title" required maxLength={100}/></label><label>내용<textarea name="body" required maxLength={3000}/></label><button disabled={busy}>등록</button>
     </form>:<button onClick={onLogin}>로그인하고 글 쓰기</button>}
-    {loading&&<p role="status">게시글을 불러오는 중…</p>}
+    {loading&&<div role="status" aria-label="게시글을 불러오는 중">{[0,1,2].map(i=><article className="panel skeleton-block" key={i}><span className="skeleton"/><span className="skeleton"/><span className="skeleton short"/></article>)}</div>}
     {postId&&<button onClick={()=>select("")}>목록으로</button>}
     {!postId&&!error&&!loading&&!posts.length&&<p>이 페이지에 게시글이 없어요.</p>}
     {!postId&&!loading&&posts.map(post=><article className="panel" key={post.id}>

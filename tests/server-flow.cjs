@@ -50,6 +50,10 @@ async function authChecks(){
 (async()=>{
   await authChecks();
   await request("attempt",{},"",401);
+  // Guests may grade only the fixed preview questions, and nothing is saved.
+  const {value:preview}=await request("preview.grade",{questionId:"Q001",choice:1,confidence:"확실해요"},"");
+  assert.equal(typeof preview.feedback.answer,"number");
+  await request("preview.grade",{questionId:"Q002",choice:1,confidence:"확실해요"},"",401);
   const a=await account("사용자A"), b=await account("사용자B"), c=await account("사용자C");
   activeCookie=a.cookie;
   await request("login",{email:a.email,password:"invalid"},"",401);
@@ -149,5 +153,5 @@ async function authChecks(){
   await request("group.chat",{id:group.id,body:"메시지"},b.cookie,403);
   await request("group.join",{id:group.id},b.cookie);
   assert.equal((await request("group.list",{},b.cookie)).value.find(value=>value.id===group.id).messages.length,1);
-  console.log("PASS: email codes, password reset, accounts, bookmarks, review notes, reports, server grading, isolation, mock results, plan history, board, challenge, and group access");
+  console.log("PASS: guest preview, email codes, password reset, accounts, bookmarks, review notes, reports, server grading, isolation, mock results, plan history, board, challenge, and group access");
 })().catch(error=>{console.error(error);process.exitCode=1;});

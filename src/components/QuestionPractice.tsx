@@ -8,11 +8,13 @@ import {useCatalog} from './Catalog';
 import AIPractice from './AIPractice';
 import InlineText from './InlineText';
 import {ReportButton} from './StudyTools';
+import {previewQuestions} from '@/lib/preview';
 
 export type PracticeFilters={part:number;section:number;search:string};
 
-export default function QuestionPractice({questionId,filters,onFilters,onQuestion,onLesson,onAttempt,ready,bookmarks=[],onBookmark}:{questionId:string;filters:PracticeFilters;onFilters:(filters:PracticeFilters)=>void;onQuestion:(id:string)=>void;onLesson:(id:number)=>void;onAttempt:(attempt:QuestionAttempt)=>void;ready:boolean;bookmarks?:string[];onBookmark?:(id:string,on:boolean)=>void}) {
- const {questions,questionById}=useCatalog();
+export default function QuestionPractice({questionId,filters,onFilters,onQuestion,onLesson,onAttempt,ready,bookmarks=[],onBookmark,preview=false}:{questionId:string;filters:PracticeFilters;onFilters:(filters:PracticeFilters)=>void;onQuestion:(id:string)=>void;onLesson:(id:number)=>void;onAttempt:(attempt:QuestionAttempt)=>void;ready:boolean;bookmarks?:string[];onBookmark?:(id:string,on:boolean)=>void;preview?:boolean}) {
+ const {questions:bank,questionById}=useCatalog();
+ const questions=preview?bank.filter(q=>previewQuestions.includes(q.id)):bank;
  const {part,section,search}=filters;
  const query=search.normalize('NFKC').trim().toLowerCase();
  const number=/^q?\s*(\d{1,3})\s*번?$/.exec(query);
@@ -31,13 +33,13 @@ export default function QuestionPractice({questionId,filters,onFilters,onQuestio
   <p role="status">검색 결과 {filtered.length}문항{filtered.length>0&&question&&position<0?' · 현재 문제는 검색 조건 밖에 있어요. 아래 목록에서 다른 문제를 골라도 돼요.':''}</p>
   {filtered.length===0?<p className="empty">이 조건에 맞는 문제가 없어요. 검색어나 단원을 바꿔 보세요.</p>:<>
    <label className="question-picker">풀 문제 선택<select value={position<0?'':questionId} onChange={e=>{if(e.target.value)onQuestion(e.target.value);}}><option value="" disabled>목록에서 문제를 골라 주세요</option>{filtered.map(q=><option key={q.id} value={q.id}>{q.id} · {q.question.replace(/\s+/g,' ').slice(0,80)}</option>)}</select></label>
-   {question?<QuestionCard key={question.id} questionId={question.id} ready={ready} onAttempt={onAttempt} onLesson={onLesson} bookmarked={bookmarks.includes(question.id)} onBookmark={onBookmark}/>:<article className="panel" role="alert"><h2>{questionId} · 미등록 문제</h2><p>이 번호의 문제는 아직 없어요. 위 목록에서 등록된 문제를 골라 주세요.</p></article>}
+   {question?<QuestionCard key={question.id} preview={preview} questionId={question.id} ready={ready} onAttempt={onAttempt} onLesson={onLesson} bookmarked={bookmarks.includes(question.id)} onBookmark={onBookmark}/>:<article className="panel" role="alert"><h2>{questionId} · 미등록 문제</h2><p>이 번호의 문제는 아직 없어요. 위 목록에서 등록된 문제를 골라 주세요.</p></article>}
    <nav className="lesson-pagination" aria-label="문제 이동"><button disabled={position<=0} onClick={()=>onQuestion(filtered[position-1].id)}>← 이전 문제</button><span>{position<0?'목록 밖':`${position+1} / ${filtered.length}`}</span><button disabled={position<0||position>=filtered.length-1} onClick={()=>onQuestion(filtered[position+1].id)}>다음 문제 →</button></nav>
   </>}
  </>;
 }
 
-function QuestionCard({questionId,onLesson,onAttempt,ready,bookmarked=false,onBookmark}:{questionId:string;onLesson:(id:number)=>void;onAttempt:(a:QuestionAttempt)=>void;ready:boolean;bookmarked?:boolean;onBookmark?:(id:string,on:boolean)=>void}) {
+function QuestionCard({questionId,onLesson,onAttempt,ready,bookmarked=false,onBookmark,preview=false}:{questionId:string;onLesson:(id:number)=>void;onAttempt:(a:QuestionAttempt)=>void;ready:boolean;bookmarked?:boolean;onBookmark?:(id:string,on:boolean)=>void;preview?:boolean}) {
  const q=useCatalog().questionById.get(questionId)!;
  const [choice,setChoice]=useState<number|null>(null),[confidence,setConfidence]=useState('');
  const [result,setResult]=useState<AttemptResult|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -51,7 +53,7 @@ function QuestionCard({questionId,onLesson,onAttempt,ready,bookmarked=false,onBo
   if(request.current?.key!==key)request.current={key,id:crypto.randomUUID()};
   setBusy(true);setError('');
   try {
-   const saved=await studyRequest<AttemptResult>("attempt",{questionId:q.id,choice,confidence,requestId:request.current.id});
+   const saved=await studyRequest<AttemptResult>(preview?"preview.grade":"attempt",{questionId:q.id,choice,confidence,requestId:request.current.id});
    onAttempt(saved.attempt);
    setResult(saved);
   } catch(e){setError((e as Error).message);}
@@ -66,7 +68,7 @@ function QuestionCard({questionId,onLesson,onAttempt,ready,bookmarked=false,onBo
   {error&&<p role="alert">{error}</p>}
   {!result?<button className="primary-button" disabled={!ready||busy||choice===null||!confidence} onClick={submit}>{busy?"채점 중…":"답안 제출"}</button>:<div className="result" role="status"><h3>{result.attempt.correct?'정답이에요 ✓':'다시 확인해 보세요'}</h3><p>내 답: {choice}번 · 정답: {result.feedback.answer}번</p><p className="preserve-lines"><InlineText text={q.options.find(o=>o.number===result.feedback.answer)!.text}/></p><h4>해설</h4><p className="preserve-lines"><InlineText text={result.feedback.explanation}/></p>
    {result.feedback.references&&<div className="question-references"><h4>법령 근거 · 2026. 11. 30. 기준</h4><ul>{result.feedback.references.map(ref=><li key={ref.label}><a href={ref.url} target="_blank" rel="noreferrer">{ref.label}</a></li>)}</ul></div>}
-   <button onClick={()=>{request.current=null;setResult(null);setChoice(null);setConfidence('');}}>같은 문제 다시 풀기</button><AIPractice attemptId={result.attempt.id}/></div>}
+   <button onClick={()=>{request.current=null;setResult(null);setChoice(null);setConfidence('');}}>같은 문제 다시 풀기</button>{!preview&&<AIPractice attemptId={result.attempt.id}/>}</div>}
   <aside className="question-concepts"><h3>연결된 개념학습</h3>{links.length?links.map(lesson=><button key={lesson!.sectionId} onClick={()=>onLesson(lesson!.sectionId)}>{lesson!.title} →</button>):<p>이 문제 번호가 적힌 개념 단원은 아직 없어요.</p>}<small>문제의 SECTION에 해당하는 개념으로 연결했어요.</small></aside>
   {onBookmark&&<ReportButton questionId={q.id}/>}
  </article>;

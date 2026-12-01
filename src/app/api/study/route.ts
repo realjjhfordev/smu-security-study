@@ -7,6 +7,7 @@ import {confidences, type Account, type Feedback} from "@/lib/study-client";
 import type {AIResult, Challenge, Exam, PlanConfig, PlanState, Post} from "@/lib/study-types";
 import {all, atomic, get, put, query, remove} from "@/lib/server/database";
 import {feedback,publicCatalog} from "@/lib/server/catalog";
+import {previewQuestions} from "@/lib/preview";
 import {buildStudyPlan,studyDates,taskKey} from "@/lib/study-plan";
 import {codeMail,sendMail} from "@/lib/server/mail";
 import {acceptablePassword} from "@/lib/password-strength";
@@ -130,6 +131,15 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
     const post=await get<Post>("post",id(data.id));
     ensure(post,"게시글을 찾을 수 없어요.",404);
     return post;
+  }
+  if (action === "preview.grade") {
+    // Guests can try a few fixed questions; nothing is stored.
+    const questionId=id(data.questionId);
+    ensure(previewQuestions.includes(questionId),"체험 문제가 아니에요. 로그인 후 풀어 주세요.",401);
+    const choice=integer(data.choice,1,4), confidence=text(data.confidence,1,10);
+    ensure(confidences.includes(confidence));
+    const details=feedback(questionId);
+    return {attempt:{id:"preview:"+questionId,questionId,choice,confidence,correct:choice===details.answer,date:now()},feedback:details};
   }
   if (action === "posts") return (await all<Post>("post")).reverse().slice(integer(data.offset??0,0,100000),Number(data.offset??0)+20);
   ensure(user,"로그인 후 이용해 주세요.",401);
