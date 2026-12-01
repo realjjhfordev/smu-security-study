@@ -124,7 +124,7 @@ export default function StudyApp({initialTab="대시보드"}:{initialTab?:string
    const accuracy=entries.length?Math.round(entries.filter(a=>a.correct).length*100/entries.length):0;
    return <div className="list-row" key={s.id}><button onClick={()=>openConcept(s.id)}>{s.title}</button><span>{entries.length?`${accuracy}% · ${entries.length}문제`:"미학습"}{entries.length>0&&entries.length<5?" · 기록 부족":entries.length>=5&&entries.filter(a=>a.correct).length*100<60*entries.length?" · 취약":""}</span></div>;
   })}</article><article className="panel"><h2>최근 제출 기록</h2>{attempts.length?attempts.slice().reverse().slice(0,10).map(a=><div className="list-row" key={a.id}><span>{a.questionId} · {a.correct?'정답':'오답'} · {a.confidence}</span><button onClick={()=>start(a.questionId)}>문제 보기</button><details><summary>AI 추가 학습</summary><AIPractice attemptId={a.id}/></details><small>{new Date(a.date).toLocaleString('ko-KR')}</small></div>):<p>아직 제출한 답안이 없어요.</p>}</article></>}
- {user&&tab==='AI 학습'&&<AIPractice attemptId=""/>}
+ {user&&tab==='AI 학습'&&<AIPractice attemptId="" attempts={attempts} onQuestion={id=>start(id)}/>}
  {user&&tab==='도전장'&&<Challenges user={user}/>}
  {tab==='관리자'&&(admin?<AdminPanel onQuestion={id=>start(id)}/>:ready&&<section className="panel"><h2>관리자만 볼 수 있어요</h2><p>관리자 계정으로 로그인해 주세요.</p></section>)}
  {tab==='게시판'&&<Board user={user} onLogin={()=>window.location.assign(loginLink())}/>}
