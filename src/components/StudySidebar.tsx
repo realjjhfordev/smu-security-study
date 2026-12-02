@@ -1,5 +1,7 @@
 import Link from "next/link";
+import BrandLink from "./BrandLink";
 import StudyIcon from "@/components/StudyIcon";
+import MobileTabBar from "./MobileTabBar";
 
 const tabs = ["대시보드", "개념학습", "문제풀이", "복습·분석", "AI 학습", "도전장", "게시판", "회원", "시험 일정", "모의고사"];
 
@@ -7,8 +9,9 @@ const labels: Record<string, string> = { "회원": "로그인 · 가입" };
 
 export default function StudySidebar({ active, onNavigate, signedIn = false, admin = false }: { active: string; onNavigate?: (tab: string) => void; signedIn?: boolean; admin?: boolean }) {
   return (
+    <>
     <aside className="sidebar">
-      <div className="sidebar-title"><span>SM</span><div>SECURITY STUDY<small>정보보안기사 학습 공간</small></div></div>
+      <BrandLink className="sidebar-title" label="대시보드로 가기"><span>SM</span><div>SECURITY STUDY<small>정보보안기사 학습 공간</small></div></BrandLink>
       <p className="nav-caption">LEARNING MENU</p>
       <nav aria-label="주 메뉴">
         {(admin ? [...tabs, "관리자"] : tabs).map((tab, index) => {
@@ -24,5 +27,7 @@ export default function StudySidebar({ active, onNavigate, signedIn = false, adm
       </nav>
       <div className="sidebar-note"><span className="sidebar-star" aria-hidden="true">✦</span><strong>나의 속도로, 꾸준히</strong><p>개념을 이해하고<br/>문제로 확인해 보세요.</p><span className="pill">7 PART · 42 SECTION</span></div>
     </aside>
+    <MobileTabBar tabs={(admin ? [...tabs, "관리자"] : tabs).filter(tab => !(tab === "회원" && signedIn))} active={active} onNavigate={onNavigate} labels={labels}/>
+    </>
   );
 }
