@@ -9,7 +9,11 @@ function ThemeToggle() {
   useEffect(()=>{setTheme(document.documentElement.dataset.theme==="dark"?"dark":"light");},[]);
   const toggle=()=>{
     const next:Theme=theme==="dark"?"light":"dark";
-    document.documentElement.dataset.theme=next;
+    const root=document.documentElement;
+    // Fade colors only while switching, so normal hovers stay snappy.
+    root.classList.add("theme-switching");
+    root.dataset.theme=next;
+    window.setTimeout(()=>root.classList.remove("theme-switching"),450);
     try{localStorage.setItem("smu-theme",next);}catch{}
     setTheme(next);
   };

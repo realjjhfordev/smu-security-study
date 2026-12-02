@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import "./globals.css";
 import HeaderAuth from "@/components/HeaderAuth";
 
@@ -38,9 +37,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <header className="site-header">
           <div className="container header-inner">
             <Link className="brand" href="/" aria-label="정보보안기사 필기 학습 플랫폼 홈">
-              <Image className="school-signature" src="/brand/sangmyung-signature.jpg" alt="상명대학교 SANGMYUNG UNIVERSITY" width={1000} height={286} unoptimized />
-              <span className="brand-divider" aria-hidden="true" />
-              <span>정보보안기사 <span className="brand-sub">학습 플랫폼</span></span>
+              <span className="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/></svg>
+              </span>
+              <span className="brand-text"><b>정보보안기사</b><span className="brand-sub">학습 플랫폼</span></span>
             </Link>
             <HeaderAuth/>
           </div>

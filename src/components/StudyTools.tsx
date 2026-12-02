@@ -41,7 +41,7 @@ export function DailyPanel({userId,attempts,onQuestion,onPlanner}:{userId:string
     </article>
     <article className="daily-card daily-questions">
       <small>오늘의 문제 · {picks.filter(id=>solvedToday.has(id)).length}/{picks.length}</small>
-      <ol>{picks.map(id=>{const q=questionById.get(id)!;return <li key={id}><button onClick={()=>onQuestion(id)} className={solvedToday.has(id)?"done":""}><span className="pill">{id}</span>{q.question.replace(/\s+/g," ").slice(0,48)}{q.question.length>48?"…":""}{solvedToday.has(id)&&<b aria-label="완료"> ✓</b>}</button></li>;})}</ol>
+      <ol>{picks.map(id=>{const q=questionById.get(id)!;return <li key={id}><button onClick={()=>onQuestion(id)} className={solvedToday.has(id)?"done":""}><span className="pill">{id}</span><span className="daily-q-text">{q.question.replace(/\s+/g," ")}</span>{solvedToday.has(id)&&<b aria-label="완료"> ✓</b>}</button></li>;})}</ol>
     </article>
   </section>;
 }
