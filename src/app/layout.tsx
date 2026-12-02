@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import "./globals.css";
 import HeaderAuth from "@/components/HeaderAuth";
+import BrandLink from "@/components/BrandLink";
 
 const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://smu-security-study.vercel.app";
 
@@ -36,12 +36,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <a className="skip-link" href="#main-content">본문으로 이동</a>
         <header className="site-header">
           <div className="container header-inner">
-            <Link className="brand" href="/" aria-label="정보보안기사 필기 학습 플랫폼 홈">
+            <BrandLink className="brand" label="대시보드로 가기 · 정보보안기사 학습 플랫폼">
               <span className="brand-mark" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/></svg>
               </span>
               <span className="brand-text"><b>정보보안기사</b><span className="brand-sub">학습 플랫폼</span></span>
-            </Link>
+            </BrandLink>
             <HeaderAuth/>
           </div>
         </header>
