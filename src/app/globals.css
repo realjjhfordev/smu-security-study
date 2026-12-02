@@ -338,3 +338,17 @@ html{scroll-padding-top:80px}
 .sidebar-star{display:block;width:max-content;transform-origin:center}
 html[data-theme=dark] .study-hero:before{background:linear-gradient(90deg,#161c30 0%,#161c30eb 38%,#161c3099 58%,#161c3040 80%,#161c3026 100%)}
 .daily-q-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Narrow hero (phones and small tablets): text on top, illustration along the bottom edge.
+   Uses a cropped copy without the corner logo and with a transparent sky, so it sits cleanly
+   on the card in light and dark mode; right-anchored so 수뭉이 is never cropped or covered. */
+@media(max-width:900px){
+  .study-hero{min-height:0;padding:22px 20px 214px;background:var(--surface,#fff)!important}
+  .study-hero:before{display:none}
+  .study-hero:after{content:'';display:block;position:absolute;inset:auto 0 0 0;height:200px;background:url('/brand/sumoong-garden-mobile.webp') right bottom/auto 100% no-repeat;animation:none;transform:none;z-index:0;border-radius:0 0 16px 16px}
+  .study-hero-copy{max-width:none}
+  .study-hero p{display:block;width:fit-content;max-width:none;background:none;padding:0;margin-left:0}
+  .mascot-caption{left:16px;right:auto;bottom:14px}
+  html[data-theme=dark] .study-hero{background:#161c30!important}
+}
+@media(max-width:380px){.study-hero{padding-bottom:196px}.study-hero:after{height:182px}}
