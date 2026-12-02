@@ -217,3 +217,124 @@ html[data-theme=dark] .mock-score.pass,html[data-theme=dark] .omr-cell.ok{backgr
 .badge-progress{width:100%;height:4px;background:var(--soft);border-radius:3px;overflow:hidden;margin-top:4px}.badge-progress span{display:block;height:100%;background:var(--sm-blue)}
 html[data-theme=dark] .badge-grid li.earned{background:#2b2618;border-color:#5a4a20}
 @media(max-width:760px){.level-badge{width:52px;height:52px;font-size:14px}.badge-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* ================= Visual refresh (2026-12-02) ================= */
+:root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-spring:cubic-bezier(.34,1.56,.64,1);--shadow-1:0 1px 2px #0e207f0a,0 2px 6px #0e207f0a;--shadow-2:0 8px 24px #0e207f14,0 2px 6px #0e207f0d;--glow:0 0 0 4px #3d55d622}
+html[data-theme=dark]{--shadow-1:0 1px 2px #0006;--shadow-2:0 10px 28px #0008,0 2px 6px #0005;--glow:0 0 0 4px #8fa5ff33}
+
+/* Header: compact brand mark, sticky glass bar, animated top line */
+.site-header{position:sticky;top:0;z-index:40;background:#ffffffcc;backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid #e6e9f2aa;border-top:0!important}
+.site-header:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#0e207f,#3d55d6,#c9a24b,#3d55d6,#0e207f);background-size:300% 100%;animation:header-flow 12s linear infinite}
+@keyframes header-flow{to{background-position:300% 0}}
+html[data-theme=dark] .site-header{background:#0d1120cc;border-bottom-color:#272f48aa}
+.header-inner{min-height:66px}
+.brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none;color:var(--ink)}
+.brand-mark{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#0e207f 0%,#3d55d6 60%,#6d7cf0 100%);box-shadow:0 6px 14px #0e207f33;transition:transform .5s var(--ease-spring),box-shadow .3s}
+.brand:hover .brand-mark{transform:rotate(-8deg) scale(1.06);box-shadow:0 8px 20px #0e207f55}
+.brand-text{display:grid;line-height:1.2}.brand-text b{font-size:15px;letter-spacing:-.02em}.brand-text .brand-sub{font-size:11px;color:var(--muted);font-weight:500;letter-spacing:.02em}
+
+/* Page entrance: content rises in, staggered (replays on every tab change because tabs remount) */
+@keyframes rise-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.workspace-body>*{animation:rise-in .5s var(--ease-out) both}
+.workspace-body>*:nth-child(2){animation-delay:.04s}.workspace-body>*:nth-child(3){animation-delay:.08s}.workspace-body>*:nth-child(4){animation-delay:.12s}.workspace-body>*:nth-child(5){animation-delay:.16s}.workspace-body>*:nth-child(6){animation-delay:.2s}.workspace-body>*:nth-child(n+7){animation-delay:.24s}
+.daily-panel>*,.stat-grid>*,.badge-grid>li,.post-list>li,.challenge-list>li,.challenge-steps>div,.mock-history>li{animation:rise-in .5s var(--ease-out) both}
+.daily-panel>*:nth-child(2),.stat-grid>*:nth-child(2),.badge-grid>li:nth-child(2),.post-list>li:nth-child(2),.challenge-list>li:nth-child(2),.challenge-steps>div:nth-child(2),.mock-history>li:nth-child(2){animation-delay:.06s}
+.daily-panel>*:nth-child(3),.stat-grid>*:nth-child(3),.badge-grid>li:nth-child(3),.post-list>li:nth-child(3),.challenge-list>li:nth-child(3),.challenge-steps>div:nth-child(3),.mock-history>li:nth-child(3){animation-delay:.12s}
+.stat-grid>*:nth-child(4),.badge-grid>li:nth-child(n+4),.post-list>li:nth-child(n+4),.challenge-list>li:nth-child(n+4),.challenge-steps>div:nth-child(4),.mock-history>li:nth-child(n+4){animation-delay:.18s}
+
+/* Surfaces: softer shadows, lift on hover for anything clickable */
+.panel,.stat-grid article,.daily-card,.section-list,.auth-card{box-shadow:var(--shadow-1);border-radius:14px}
+.stat-grid article,.daily-card,.post-card,.challenge-card,.badge-grid li,.group-card,.lesson-related li{transition:transform .35s var(--ease-out),box-shadow .35s var(--ease-out),border-color .25s}
+.stat-grid article:hover,.daily-card:hover,.post-card:hover,.challenge-card:hover,.badge-grid li:hover,.group-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-2)}
+.badge-grid li.earned:hover .badge-icon{animation:badge-wiggle .6s var(--ease-spring)}
+@keyframes badge-wiggle{0%,100%{transform:none}30%{transform:rotate(-12deg) scale(1.15)}60%{transform:rotate(8deg) scale(1.1)}}
+.badge-grid li.earned{position:relative;overflow:hidden}
+.badge-grid li.earned:after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#ffffffaa 50%,transparent 65%);transform:translateX(-120%);animation:sheen 4.5s ease-in-out infinite;pointer-events:none}
+html[data-theme=dark] .badge-grid li.earned:after{background:linear-gradient(115deg,transparent 35%,#ffffff22 50%,transparent 65%)}
+@keyframes sheen{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+
+/* Buttons: smooth hover, tactile press, gradient primary with light sweep */
+button,.primary-button,.secondary-button{transition:background-color .2s,border-color .2s,color .2s,box-shadow .25s,transform .15s var(--ease-out)}
+button:active:not(:disabled),.primary-button:active{transform:scale(.97)}
+.primary-button,button.primary-button{background:linear-gradient(135deg,#0e207f,#2c43c4)!important;border-color:transparent!important;color:#fff!important;position:relative;overflow:hidden;box-shadow:0 4px 12px #0e207f2e}
+.primary-button:hover:not(:disabled){box-shadow:0 8px 20px #0e207f45;transform:translateY(-1px)}
+.primary-button:before{content:'';position:absolute;top:0;bottom:0;left:-60%;width:50%;background:linear-gradient(100deg,transparent,#ffffff40,transparent);transform:skewX(-20deg);transition:left .6s var(--ease-out)}
+.primary-button:hover:not(:disabled):before{left:120%}
+.primary-button:disabled{opacity:.55;box-shadow:none}
+:focus-visible{outline:none;box-shadow:var(--glow)!important;border-color:var(--sm-blue)!important}
+input,select,textarea{transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--sm-blue);box-shadow:var(--glow)}
+
+/* Sidebar: animated accent bar on the active item, soft hover */
+.sidebar nav button,.sidebar nav a{position:relative;transition:background-color .2s,color .2s,padding-left .25s var(--ease-out)!important}
+.sidebar nav button:hover:not(.nav-active),.sidebar nav a:hover:not(.nav-active){padding-left:20px;background:#ffffff14}
+.sidebar nav .nav-active:before{content:'';position:absolute;left:-18px;top:22%;bottom:22%;width:4px;border-radius:0 4px 4px 0;background:var(--sm-gold);animation:bar-in .35s var(--ease-spring)}
+@keyframes bar-in{from{transform:scaleY(0)}to{transform:none}}
+.sidebar nav .nav-active svg{animation:icon-pop .45s var(--ease-spring)}
+@keyframes icon-pop{0%{transform:scale(.7)}100%{transform:none}}
+.sidebar-star{display:inline-block;animation:twinkle 3s ease-in-out infinite}
+@keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(1.25) rotate(20deg);opacity:.7}}
+
+/* Hero: drifting light and a gently bobbing title */
+.study-hero{overflow:hidden;box-shadow:var(--shadow-1)}
+.study-hero:after{content:'';position:absolute;inset:-40%;background:radial-gradient(circle at 30% 40%,#3d55d61a,transparent 40%),radial-gradient(circle at 70% 60%,#c9a24b1f,transparent 35%);animation:drift 14s ease-in-out infinite alternate;pointer-events:none;z-index:0}
+@keyframes drift{to{transform:translate(6%,-4%) rotate(8deg)}}
+.study-hero-copy{position:relative;z-index:1}
+.study-hero-copy h2{background:linear-gradient(90deg,var(--sm-blue),#3d55d6,var(--sm-blue));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:title-shine 6s ease-in-out infinite}
+@keyframes title-shine{0%,100%{background-position:0 0}50%{background-position:100% 0}}
+.mascot-caption{animation:float 4s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+/* Dashboard fixes: today's questions stayed inside the card; short cards centered */
+.daily-panel>*,.daily-questions ol,.daily-questions li{min-width:0}
+.daily-questions li button{max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:background-color .2s,border-color .2s,transform .25s var(--ease-out)}
+.daily-questions li button:hover{transform:translateX(3px);border-color:#b9c4ea}
+.daily-card:not(.daily-questions){justify-content:center}
+.streak{display:inline-block}.daily-card:hover .streak{animation:flame .7s ease-in-out}
+@keyframes flame{0%,100%{transform:none}30%{transform:scale(1.12) rotate(-4deg)}60%{transform:scale(1.06) rotate(3deg)}}
+.dday{animation:pulse-red 2.4s ease-in-out infinite}
+@keyframes pulse-red{0%,100%{text-shadow:none}50%{text-shadow:0 0 18px #f0443855}}
+
+/* Progress bars fill in on view */
+@keyframes grow-x{from{transform:scaleX(0)}to{transform:none}}
+.xp-bar span,.subject-bars .bar span,.badge-progress span,.admin-bar-fill{transform-origin:left;animation:grow-x 1s var(--ease-out) both .2s}
+.admin-bar-fill{transform-origin:bottom;animation-name:grow-y}
+@keyframes grow-y{from{transform:scaleY(0)}to{transform:none}}
+.xp-bar span{position:relative;overflow:hidden}.xp-bar span:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff80,transparent);transform:translateX(-100%);animation:sheen 3s ease-in-out infinite 1.2s}
+.level-badge{animation:level-pop .7s var(--ease-spring) both .15s}
+@keyframes level-pop{from{transform:scale(.5) rotate(-10deg);opacity:0}to{transform:none;opacity:1}}
+.mock-ring{animation:level-pop .8s var(--ease-spring) both}
+.heat{transition:transform .2s var(--ease-spring),outline-color .2s}.heat:hover{transform:scale(1.12)}
+
+/* Questions: chosen option glows, results pop in */
+.answer-option{transition:border-color .2s,background-color .2s,box-shadow .25s,transform .2s var(--ease-out)}
+.answer-option:hover{transform:translateX(3px)}
+.answer-option.chosen,.question-panel .answer-option:has(input:checked){box-shadow:var(--glow)}
+.result,.ai-verdict,.mock-result,.versus,.palette-term{animation:pop-in .45s var(--ease-spring) both}
+@keyframes pop-in{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:none}}
+.versus-vs{animation:vs-beat 1.8s ease-in-out infinite}
+@keyframes vs-beat{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+.versus-side.winner strong{animation:level-pop .7s var(--ease-spring) both}
+
+/* Overlays */
+.palette-backdrop{animation:fade-in .2s ease both;backdrop-filter:blur(3px)}
+.palette{animation:palette-in .3s var(--ease-spring) both}
+@keyframes fade-in{from{opacity:0}}
+@keyframes palette-in{from{opacity:0;transform:translateY(-12px) scale(.97)}}
+.chat-msg{animation:pop-in .3s var(--ease-out) both}
+.empty-state>span{display:inline-block;animation:float 3.5s ease-in-out infinite}
+
+/* Theme switch: fade every color for a moment */
+html.theme-switching *,html.theme-switching *:before,html.theme-switching *:after{transition:background-color .4s ease,border-color .4s ease,color .4s ease,fill .4s ease!important}
+.theme-toggle{transition:transform .5s var(--ease-spring)}.theme-toggle:hover{transform:rotate(25deg) scale(1.08)}
+
+/* Mobile header without the logo */
+@media(max-width:760px){.header-inner{min-height:58px}.brand-mark{width:32px;height:32px;border-radius:9px}.brand-mark svg{width:18px;height:18px}.brand-text b{font-size:13px}.brand-text .brand-sub{font-size:10px}}
+
+/* Respect reduced motion everywhere */
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+@media print{.site-header{position:static}}
+html{scroll-padding-top:80px}
+.sidebar-star{display:block;width:max-content;transform-origin:center}
+html[data-theme=dark] .study-hero:before{background:linear-gradient(90deg,#161c30 0%,#161c30eb 38%,#161c3099 58%,#161c3040 80%,#161c3026 100%)}
+.daily-q-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
