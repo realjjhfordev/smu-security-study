@@ -31,7 +31,7 @@ const themeScript = `try{var t=localStorage.getItem("smu-theme");if(!t)t=matchMe
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ko" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /><link rel="stylesheet" href="/fonts/pretendard/pretendard.css" /></head>
       <body>
         <a className="skip-link" href="#main-content">본문으로 이동</a>
         <header className="site-header">

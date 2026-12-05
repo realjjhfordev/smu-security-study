@@ -6,9 +6,8 @@ import {findSections} from "@/lib/lesson-search";
 import {dailyQuestions,daysUntil,koreaDate,streak} from "@/lib/daily";
 import {practiceStats,type QuestionAttempt} from "@/lib/practice";
 import {studyRequest} from "@/lib/study-client";
-import type {Exam,PlanState} from "@/lib/study-types";
+import type {PlanState} from "@/lib/study-types";
 import {useCatalog} from "./Catalog";
-import {badges,levelOf,totalXp,xpRules} from "@/lib/progress";
 import InlineText from "./InlineText";
 
 /* ---------- Dashboard: D-day, streak, today's questions ---------- */
@@ -173,36 +172,4 @@ export function CommandPalette({onSection,onQuestion}:{onSection:(id:number)=>vo
         {!q&&<li className="palette-hint">↑↓로 이동, Enter로 열기, Esc로 닫기</li>}</ul>}
     </div>
   </div>;
-}
-
-/* ---------- Dashboard: XP, level and badges (owner only, derived from existing records) ---------- */
-export function GrowthPanel({attempts,completed}:{attempts:QuestionAttempt[];completed:number[]}) {
-  const {questions}=useCatalog();
-  const [exams,setExams]=useState<Exam[]>([]),[all,setAll]=useState(false);
-  useEffect(()=>{
-    let active=true;
-    studyRequest<Exam[]>("exam.list").then(value=>{if(active)setExams(value);}).catch(()=>{});
-    return ()=>{active=false;};
-  },[]);
-  const xp=totalXp(attempts,completed,exams), lv=levelOf(xp);
-  const list=badges(attempts,completed,exams,questions.length), earned=list.filter(b=>b.earned);
-  const next=list.filter(b=>!b.earned&&b.progress).sort((a,b)=>b.progress![0]/b.progress![1]-a.progress![0]/a.progress![1])[0];
-  const shown=all?list:[...earned.slice(-5),...(next?[next]:[])];
-  return <section className="panel growth-panel" aria-label="나의 성장">
-    <div className="growth-level">
-      <span className="level-badge" aria-hidden="true">Lv.{lv.level}</span>
-      <div className="growth-main">
-        <p><b>{lv.title}</b> <small>총 {xp.toLocaleString("ko-KR")} XP</small></p>
-        <div className="xp-bar" role="progressbar" aria-label={`다음 레벨까지 ${lv.toNext} XP`} aria-valuemin={0} aria-valuemax={lv.span} aria-valuenow={lv.into}><span style={{width:`${lv.into*100/lv.span}%`}}/></div>
-        <small>Lv.{lv.level+1}까지 {lv.toNext.toLocaleString("ko-KR")} XP · 새 문제 +{xpRules.firstSolve} · 첫 정답 +{xpRules.firstCorrect} · 단원 완료 +{xpRules.section} · 모의고사 제출 +{xpRules.mock}</small>
-      </div>
-    </div>
-    <div className="badge-head"><h3>배지 <small>{earned.length} / {list.length}</small></h3><button className="link-button" onClick={()=>setAll(v=>!v)} aria-expanded={all}>{all?"접기":"전체 보기"}</button></div>
-    {shown.length===0?<p className="empty-inline">문제를 하나 풀면 첫 배지를 받아요.</p>:
-    <ul className="badge-grid">{shown.map(b=><li key={b.id} className={b.earned?"earned":"locked"} title={b.how}>
-      <span className="badge-icon" aria-hidden="true">{b.icon}</span><b>{b.name}</b>
-      <small>{b.earned?"획득":`${b.progress![0]} / ${b.progress![1]}`}</small>
-      {!b.earned&&<span className="badge-progress"><span style={{width:`${b.progress![0]*100/b.progress![1]}%`}}/></span>}
-    </li>)}</ul>}
-  </section>;
 }

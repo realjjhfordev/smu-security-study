@@ -472,3 +472,210 @@ html[data-theme=dark] .start-progress{background:#272f48}
 .duel-room details {padding:.75rem 0;border-top:1px solid var(--line)}
 .duel-answers {display:grid;gap:.55rem}
 .duel-answers button {text-align:left;white-space:pre-wrap;padding:.8rem}
+
+/* =====================================================================
+   Redesign 2026-12-06 — "합격 수첩"
+   Navy for structure, 수뭉이 gold only for rewards, mint/coral for right/wrong.
+   One family (Pretendard) with weight contrast; flat surfaces; motion only on user action.
+   ===================================================================== */
+:root{
+  --background:#F5F6FA;--surface:#FFFFFF;--ink:#151A3A;--muted:#5F6784;--line:#E5E8F0;--soft:#EEF1FB;
+  --sm-blue:#1C35B5;--navy:#0E1F7A;--sm-gold:#C98F12;--gold-soft:#FFF5DC;--mint:#0E9F6E;--mint-soft:#E7F7F0;--coral:#E5484D;--coral-soft:#FDEDEE;
+  --r-lg:18px;--r-md:12px;--r-sm:8px;
+}
+html[data-theme=dark]{--background:#0C1020;--surface:#141A2E;--ink:#E7EAF5;--muted:#99A1BA;--line:#262E48;--soft:#1C2440;--sm-blue:#8EA2FF;--navy:#C8D2FF;--sm-gold:#F0C24F;--gold-soft:#2C2410;--mint:#3CCB97;--mint-soft:#10291F;--coral:#FF7A7E;--coral-soft:#33161A}
+body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-feature-settings:"tnum" 0;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+strong,b,.stat-grid strong,.league-week dd,.duel-player strong{font-variant-numeric:tabular-nums}
+
+/* ---- Quiet the template chrome ---- */
+.workspace-heading .eyebrow,.nav-caption,.landing .eyebrow,.start-guide .eyebrow{display:none}
+.workspace-heading{margin:28px 0 22px;animation:rise-in .45s var(--ease-out) both}
+.workspace-heading h1{font-size:30px;font-weight:800;letter-spacing:-.045em;line-height:1.3;margin-bottom:6px;color:var(--ink)}
+.workspace-heading>p:last-child{font-size:14px;color:var(--muted)}
+/* motion: keep page-load to the heading; drop ambient loops and per-card entrances */
+.workspace-body>*:not(.workspace-heading),.daily-panel>*,.stat-grid>*,.badge-grid>li,.post-list>li,.challenge-list>li,.challenge-steps>div,.mock-history>li,.landing>*{animation:none}
+.study-hero:after,.badge-grid li.earned:after{display:none}
+.study-hero-copy h2{animation:none;background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--navy)}
+.mascot-caption,.dday,.versus-vs,.empty-state>span,.sidebar-star,.landing-hero-art,.xp-bar span:after{animation:none!important}
+.site-header:before{animation:none;background:linear-gradient(90deg,var(--navy),var(--sm-blue) 60%,var(--sm-gold))}
+.stat-grid article:hover,.daily-card:hover,.badge-grid li:hover{transform:none;box-shadow:none}
+
+/* ---- Surfaces: hierarchy instead of one card style everywhere ---- */
+.panel,.stat-grid article,.daily-card,.section-list,.auth-card,.landing-proof li,.landing-feature-grid article,.landing-steps li{box-shadow:none;border-color:var(--line)}
+.panel{border-radius:var(--r-lg);padding:26px 28px}
+.panel h2{font-size:19px;font-weight:750;letter-spacing:-.035em;margin:0 0 6px;color:var(--ink)}
+.panel h3{font-size:15px;font-weight:700;letter-spacing:-.02em}
+.panel p{font-size:14px;line-height:1.7}
+.stat-grid article,.daily-card{border-radius:var(--r-md)}
+.stat-grid strong{color:var(--ink);font-weight:800}
+.stat-grid article:first-child strong{color:var(--sm-blue)}
+
+/* ---- Buttons & fields ---- */
+button{border-radius:var(--r-sm);font-weight:650;color:var(--ink);border-color:var(--line);background:var(--surface)}
+button:hover:not(:disabled){background:var(--soft);border-color:#cfd5e8}
+.primary-button,button.primary-button,a.primary-button{background:var(--sm-blue)!important;border:1px solid var(--sm-blue)!important;color:#fff!important;box-shadow:none;border-radius:10px;font-weight:700}
+.primary-button:before{display:none}
+.primary-button:hover:not(:disabled){background:var(--navy)!important;border-color:var(--navy)!important;transform:none;box-shadow:0 6px 16px #1c35b52e}
+html[data-theme=dark] .primary-button,html[data-theme=dark] button.primary-button{background:#4A63E8!important;border-color:#4A63E8!important}
+.active-chip,button[aria-pressed=true]{background:var(--soft)!important;border-color:var(--sm-blue)!important;color:var(--sm-blue)!important}
+input,select,textarea{border-radius:10px;border-color:var(--line);background:var(--surface);color:var(--ink)}
+:focus-visible{box-shadow:0 0 0 3px #1c35b540!important;border-color:var(--sm-blue)!important;outline:none}
+.link-button{color:var(--sm-blue);text-decoration:none;font-weight:650}.link-button:hover{text-decoration:underline}
+.pill{border-radius:6px;font-weight:700}
+
+/* ---- Light sidebar ---- */
+.sidebar{background:var(--surface);color:var(--ink);border-right:1px solid var(--line);padding:26px 14px}
+.sidebar-title,a.sidebar-title{color:var(--ink);padding:4px 10px 24px;font-size:12px;letter-spacing:0}
+a.sidebar-title:hover{background:transparent}
+.sidebar-title>span{background:var(--navy);color:#fff;border:0;border-radius:10px;font-weight:800}
+.sidebar-title small{color:var(--muted)}
+.sidebar nav{gap:2px}
+.sidebar nav button,.sidebar nav a{color:var(--muted);font-weight:600;font-size:14px;padding:10px 12px;border-radius:10px;border:0;gap:12px}
+.sidebar nav button:hover:not(.nav-active),.sidebar nav a:hover:not(.nav-active){background:var(--soft);color:var(--ink);padding-left:12px}
+.sidebar nav button.nav-active,.sidebar nav a.nav-active{background:var(--soft);color:var(--sm-blue);font-weight:750;box-shadow:none}
+.sidebar nav .nav-active:before{left:-14px;background:var(--sm-blue);top:20%;bottom:20%}
+.sidebar nav svg{opacity:.85}
+.sidebar-note{border-top:1px solid var(--line);margin:28px 8px 0;color:var(--ink)}
+.sidebar-note p{color:var(--muted)}.sidebar-star{color:var(--sm-gold)}
+.sidebar-note .pill{background:var(--soft);color:var(--sm-blue);border:0}
+html[data-theme=dark] .sidebar{background:var(--surface)}
+html[data-theme=dark] .sidebar nav button,html[data-theme=dark] .sidebar nav a{color:var(--muted)}
+html[data-theme=dark] .sidebar nav button.nav-active,html[data-theme=dark] .sidebar nav a.nav-active{background:var(--soft);color:#fff}
+html[data-theme=dark] .sidebar-title>span{background:#4A63E8}
+
+/* ---- Header ---- */
+.site-header{background:color-mix(in srgb,var(--surface) 82%,transparent)}
+.brand-mark{background:var(--navy);box-shadow:none;border-radius:10px}
+html[data-theme=dark] .brand-mark{background:#4A63E8}
+.header-auth>.header-signup{background:var(--sm-blue);border-radius:10px}
+.demo-banner{border-bottom-color:var(--line)}
+
+/* ---- Hero: calmer, title in navy ---- */
+.study-hero{border-radius:var(--r-lg);border-color:var(--line);box-shadow:none}
+.study-hero h2{font-weight:800;letter-spacing:-.045em}
+.study-hero .pill{background:var(--gold-soft);color:#8A5A00;border-color:transparent}
+html[data-theme=dark] .study-hero .pill{color:var(--sm-gold)}
+
+/* =========================== League (ranking) =========================== */
+.league{padding:0;overflow:hidden;display:grid}
+.league>*{padding:24px 28px}
+.league>h2,.league>.skeleton-block,.league>[role=alert]{padding:24px 28px 0}
+.league>.skeleton-block{padding-bottom:24px}
+.league-me{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;background:linear-gradient(180deg,color-mix(in srgb,var(--tier) 12%,var(--surface)),var(--surface));border-bottom:1px solid var(--line)}
+.tier-shield{display:block;filter:drop-shadow(0 6px 10px color-mix(in srgb,var(--tier) 35%,transparent))}
+.league-tier{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}
+.league-tier b{font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--tier-ink)}
+html[data-theme=dark] .league-tier b{color:color-mix(in srgb,var(--tier) 70%,#fff)}
+.league-tier span{font-size:14px;font-weight:650;color:var(--muted)}
+.league-bar{height:10px;border-radius:6px;background:color-mix(in srgb,var(--tier) 14%,var(--line));overflow:hidden}
+.league-bar span{display:block;height:100%;border-radius:6px;background:var(--tier);transform-origin:left;animation:grow-x .9s var(--ease-out) both .1s}
+.league-next{font-size:13px!important;color:var(--muted)!important;margin:8px 0 0}
+.league-next b{color:var(--ink)}
+.league-week{display:grid;grid-template-columns:auto auto;gap:6px 22px;margin:0;text-align:right}
+.league-week div{display:grid}.league-week dt{font-size:12px;color:var(--muted)}
+.league-week dd{margin:0;font-size:26px;font-weight:800;letter-spacing:-.04em;color:var(--ink);line-height:1.2}
+.league-week dd small{font-size:13px;font-weight:600;color:var(--muted)}
+.league-board-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+.league-board-head h3{margin:0;font-size:16px}.league-board-head h3 small{font-size:13px;color:var(--muted);font-weight:600;margin-left:4px}
+.league-board-head>small{font-size:12px;color:var(--muted)}
+.podium{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:10px}
+.podium li{display:grid;justify-items:center;gap:4px;text-align:center;min-width:0}
+.podium b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podium em,.league-list em{font-style:normal;font-size:11px;font-weight:800;color:#fff;background:var(--sm-blue);border-radius:5px;padding:1px 5px;margin-left:3px;vertical-align:1px}
+.podium small{font-size:12px;color:var(--muted);font-weight:600}
+.podium-crown{height:22px;font-size:20px;line-height:22px}
+.podium-step{width:100%;border-radius:12px 12px 0 0;display:grid;place-items:start center;padding-top:10px;margin-top:6px}
+.podium-step span{font-size:22px;font-weight:900;color:#fff;text-shadow:0 1px 2px #0003}
+.podium-1 .podium-step{height:92px;background:linear-gradient(180deg,#FFD873,#D39A1E)}
+.podium-2 .podium-step{height:66px;background:linear-gradient(180deg,#E3E7EF,#9AA3B8)}
+.podium-3 .podium-step{height:50px;background:linear-gradient(180deg,#E9B184,#A9683A)}
+.podium-empty .podium-step{height:40px;background:var(--soft)}
+.podium li.mine .avatar{box-shadow:0 0 0 3px var(--sm-blue)}
+.league-list{list-style:none;margin:10px 0 0;padding:0;display:grid}
+.league-list li{display:grid;grid-template-columns:28px auto 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:10px}
+.league-list li+li{border-top:1px solid var(--line)}
+.league-list li.mine{background:var(--soft);border-top-color:transparent}
+.league-list li.mine+li{border-top-color:transparent}
+.league-rank{font-weight:800;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.league-list b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.league-xp{font-size:13px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.league-mine-row{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:var(--soft);font-size:13px!important;color:var(--ink)!important}
+.league-board,.league-medals{border-bottom:1px solid var(--line)}
+.medal-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.medal-grid li{display:grid;justify-items:center;text-align:center;gap:4px}
+.medal{--deg:0deg;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--sm-gold) var(--deg),var(--line) 0);padding:4px}
+.medal>span{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:var(--surface);font-size:24px}
+.medal-grid li.earned .medal{background:linear-gradient(135deg,#FFE29A,#D9A12B)}
+.medal-grid li.earned .medal>span{background:var(--gold-soft)}
+.medal-grid li.locked .medal>span{filter:grayscale(1);opacity:.55}
+.medal-grid b{font-size:12px;line-height:1.35}.medal-grid small{font-size:11px;color:var(--muted)}
+.medal-grid li.earned small{color:#8A5A00;font-weight:700}
+html[data-theme=dark] .medal-grid li.earned small{color:var(--sm-gold)}
+.league-rule{font-size:12px!important;color:var(--muted)!important;margin:0;padding-top:16px!important;padding-bottom:20px!important}
+.empty-state.compact{padding:22px;margin:0}
+
+/* =========================== Quiz duel =========================== */
+.duel-lobby{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.duel-card{display:grid;align-content:start;gap:4px;margin:0}
+.duel-card-icon{font-size:28px}
+.duel-card h2{margin-top:6px!important}
+.duel-create{background:linear-gradient(160deg,var(--soft),var(--surface) 60%)}
+.duel-create .primary-button{justify-self:start;margin-top:10px}
+.duel-join{display:flex;gap:8px;align-items:flex-end;margin-top:10px!important}
+.duel-join label{flex:1;margin:0}
+.duel-join input{font-size:18px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;margin-top:6px}
+.duel-rooms{grid-column:1/-1;margin:0}.duel-rooms h3{margin:0 0 10px}
+.duel-room-chips{display:flex;flex-wrap:wrap;gap:8px}.duel-room-chips button{font-variant-numeric:tabular-nums;letter-spacing:.08em}
+.duel-room>header{display:grid;gap:14px;margin-bottom:18px}
+.duel-room>header h2{text-align:center;font-size:14px!important;color:var(--muted)!important;font-weight:700!important;margin:0!important}
+.duel-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.duel-player{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);min-width:0}
+.duel-player:last-child{grid-template-columns:auto 1fr auto}
+.duel-player.me{border-color:var(--sm-blue);background:var(--soft)}
+.duel-player b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel-player em{font-style:normal;font-size:10px;font-weight:800;color:#fff;background:var(--sm-blue);border-radius:4px;padding:1px 4px;margin-left:3px}
+.duel-player strong{font-size:34px;font-weight:900;letter-spacing:-.04em;color:var(--ink);line-height:1}
+.duel-vs{font-size:28px;font-weight:900;color:var(--muted)}
+.duel-rounds{list-style:none;display:flex;justify-content:center;gap:8px;margin:0;padding:0}
+.duel-rounds li{width:34px;height:8px;border-radius:5px;background:var(--line)}
+.duel-rounds li.win{background:var(--mint)}.duel-rounds li.lose{background:var(--coral)}.duel-rounds li.draw{background:#B7BED0}
+.duel-rounds li.now{background:var(--sm-blue);animation:pulse-now 1.2s ease-in-out infinite}
+@keyframes pulse-now{50%{opacity:.45}}
+.duel-code{text-align:center;font-size:14px!important}.duel-code strong{display:block;font-size:30px;letter-spacing:.22em;color:var(--ink);font-weight:900}
+.duel-invite{max-width:520px;margin:8px auto 14px}
+.duel-room>.primary-button{display:flex;margin:0 auto}
+.duel-timer{display:grid;gap:6px;margin-bottom:6px}.duel-timer>span:first-child{font-size:13px;font-weight:700;color:var(--muted)}
+.duel-timer-bar{height:6px;border-radius:4px;background:var(--line);overflow:hidden}.duel-timer-bar span{display:block;height:100%;background:var(--sm-gold);transition:width 1s linear}
+.duel-room h3.preserve-lines{font-size:19px;line-height:1.6;margin:14px 0 16px}
+.duel-answers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.duel-answers button{display:flex;gap:12px;align-items:center;text-align:left;padding:14px 16px;border-radius:12px;font-weight:600;min-height:62px}
+.duel-num{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--soft);color:var(--sm-blue);font-weight:800;flex-shrink:0}
+.duel-answers button[aria-pressed=true] .duel-num{background:var(--sm-blue);color:#fff}
+.duel-room details{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:8px}
+.duel-room details summary{cursor:pointer;font-weight:700;font-size:14px}
+.versus-result{text-align:center;font-size:26px!important;font-weight:900;margin:6px 0 14px}
+
+/* =========================== Smaller polish =========================== */
+.daily-card>strong{color:var(--ink)}.dday{color:var(--coral)!important}
+.start-guide{background:var(--surface);border-color:var(--line)}
+.start-steps li.next{box-shadow:none;border-color:var(--sm-blue);background:var(--soft)}
+.heat{border-radius:8px}
+.post-card,.challenge-card{border-radius:var(--r-md)}
+.result{border-radius:14px;border-color:transparent}
+.landing-hero,.landing-final{box-shadow:none}
+.landing-final{background:var(--navy)}
+html[data-theme=dark] .landing-final{background:#1A2350}
+
+@media(max-width:1100px){.medal-grid{grid-template-columns:repeat(3,1fr)}.league-me{grid-template-columns:auto 1fr}.league-week{grid-column:1/-1;text-align:left;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);padding-top:14px}}
+@media(max-width:760px){
+  .panel{padding:20px}.league>*{padding:20px}
+  .workspace-heading h1{font-size:24px}
+  .league-me{gap:14px}.tier-shield{width:56px;height:63px}.league-tier b{font-size:20px}
+  .podium b{font-size:12px}.podium-1 .podium-step{height:74px}.podium-2 .podium-step{height:54px}.podium-3 .podium-step{height:40px}
+  .duel-lobby{grid-template-columns:1fr}.duel-answers{grid-template-columns:1fr}
+  .duel-player{grid-template-columns:auto 1fr;padding:10px}.duel-player strong{grid-column:1/-1;text-align:center;font-size:28px}
+  .duel-player .avatar{width:32px!important;height:32px!important}
+  .duel-join{flex-direction:column;align-items:stretch}
+}
+.podium{max-width:560px;margin-inline:auto}
+.podium-1 .podium-step{height:80px}.podium-2 .podium-step{height:58px}.podium-3 .podium-step{height:44px}
