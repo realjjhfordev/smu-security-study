@@ -1,11 +1,12 @@
+import {roundCount,type DuelRoom,type RoundResult} from "@/lib/quiz-duel";
 import {awardXp,migrateXp,xpDashboard} from "@/lib/server/xp";
 import {createHash, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
 import {NextRequest, NextResponse} from "next/server";
 import {sections} from "@/content/curriculum";
 import {questions, questionById, type QuestionAttempt} from "@/lib/question-bank";
-import {confidences, type Account, type Feedback} from "@/lib/study-client";
-import type {AIResult, Challenge, Exam, Group, PlanConfig, PlanState, Post, PostPage} from "@/lib/study-types";
+import {confidences, type Account} from "@/lib/study-client";
+import type {AIResult, Exam, Group, PlanConfig, PlanState, Post, PostPage} from "@/lib/study-types";
 import {all, atomic, get, put, query, remove} from "@/lib/server/database";
 import {feedback,publicCatalog} from "@/lib/server/catalog";
 import {previewQuestions} from "@/lib/preview";
@@ -64,7 +65,7 @@ function draw(industrial:boolean,count:number) {
   }).flat();
   return sample(selected,count);
 }
-type StoredChallenge = {id:string;owner:Account;invite:string;guest?:Account;ids:string[];date:string;entries:Record<string,{answers:number[];confidences?:string[];submitted:boolean;score?:number;submittedAt?:string}>; feedback?:Feedback[]};
+
 type StoredAI = AIResult & {answer?:number};
 type StoredGroup = {id:string;owner:string;name:string;members:string[];messages:{id:string;author:string;senderId?:string;body:string;date:string}[]};
 function groupView(group:StoredGroup,actor:string):Group {
@@ -73,17 +74,89 @@ function groupView(group:StoredGroup,actor:string):Group {
     messages:joined?group.messages.map(({senderId,...message})=>({...message,mine:senderId===actor})):undefined};
 }
 const result = (body:unknown) => NextResponse.json(body,{headers:{"Cache-Control":"no-store"}});
-function challengeView(c:StoredChallenge, actor:string):Challenge & {invite?:string} {
-  const entry = c.entries[actor];
-  const ownerSubmitted = !!c.entries[c.owner.id]?.submitted;
-  const guestSubmitted = !!(c.guest && c.entries[c.guest.id]?.submitted);
-  return {id:c.id,owner:c.owner,guest:c.guest,ids:c.ids,date:c.date,answers:entry.answers,confidences:entry.confidences??c.ids.map(()=>""),submitted:entry.submitted,ownerSubmitted,guestSubmitted,
-    ...(actor===c.owner.id&&ownerSubmitted?{invite:c.invite}:{}),
-    ...(ownerSubmitted && guestSubmitted ? {
-      scores:[c.owner.id,c.guest!.id].map(owner=>c.entries[owner].score??c.ids.filter((qid,i)=>feedback(qid).answer===c.entries[owner].answers[i]).length*20) as [number,number],
-      results:c.feedback??c.ids.map(feedback),
-    }:{}),
-  };
+type Duel = {
+  code:string;host:Account;guest?:Account;ids:string[];opens:number;choices:Record<string,number>;
+  results:RoundResult[];
+};
+function timedResults(room:Duel,clock:number) {
+  if(room.opens && clock>=room.opens+45000)closeRound(room,null);
+}
+function closeRound(room:Duel,winner:string|null) {
+  const questionId=room.ids[room.results.length];
+  room.results.push({questionId,feedback:feedback(questionId),winner,choices:room.choices});
+  room.opens=0;
+  room.choices={};
+}
+function duelView(room:Duel,actor:string,clock:number):DuelRoom {
+  timedResults(room,clock);
+  const count=room.results.length;
+  const phase=room.opens?"playing":count===roundCount?"finished":count?"review":"waiting";
+  const scores:Record<string,number>={[room.host.id]:0};
+  if(room.guest)scores[room.guest.id]=0;
+  for(const result of room.results)if(result.winner)scores[result.winner]++;
+  return {code:room.code,host:room.host,guest:room.guest,phase,index:room.opens?count:Math.max(0,count-1),
+    opens:room.opens,ends:room.opens?room.opens+45000:0,serverNow:clock,
+    questionId:room.opens&&clock>=room.opens?room.ids[count]:undefined,
+    choice:room.choices[actor],scores,results:room.results};
+}
+async function duel(action:string,data:Record<string,unknown>,actor:Account) {
+  if(action==="duel.list")return (await all<string>("duel-member",actor.id)).reverse();
+  async function roomFor(code:string) {
+    const room=await get<Duel>("duel",code);
+    ensure(room,"방을 찾을 수 없어요.",404);
+    return room;
+  }
+  function participant(room:Duel) {
+    ensure(room.host.id===actor.id||room.guest?.id===actor.id,"이 방의 참가자만 볼 수 있어요.",403);
+  }
+  if(action==="duel.state"){
+    const room=await roomFor(id(data.code));
+    participant(room);
+    return duelView(room,actor.id,Date.now());
+  }
+  return atomic(async()=>{
+    if(action==="duel.new"){
+      const key=actor.id+":"+id(data.requestId);
+      const previous=await get<string>("duel-request",key,actor.id);
+      if(previous)return duelView(await roomFor(previous),actor.id,Date.now());
+      let code:string;
+      do{code=randomBytes(5).toString("hex").toUpperCase();}while(await get("duel",code));
+      const room:Duel={code,host:actor,ids:draw(false,roundCount),choices:{},results:[],opens:0};
+      await put("duel",code,actor.id,room);
+      await put("duel-request",key,actor.id,code);
+      await put("duel-member",actor.id+":"+code,actor.id,code);
+      return duelView(room,actor.id,Date.now());
+    }
+    const room=await roomFor(id(data.code).toUpperCase());
+    const clock=Date.now();
+    timedResults(room,clock);
+    if(action==="duel.join"){
+      ensure(!room.guest||room.guest.id===actor.id||room.host.id===actor.id,"이미 두 명이 참가했어요.",409);
+      if(actor.id!==room.host.id&&!room.guest){
+        room.guest=actor;
+        await put("duel-member",actor.id+":"+room.code,actor.id,room.code);
+      }
+    }else{
+      participant(room);
+      const index=integer(data.index,0,roundCount-1);
+      if(action==="duel.start"){
+        ensure(room.host.id===actor.id,"방장만 시작할 수 있어요.",403);
+        ensure(room.guest && !room.opens && index===room.results.length,"아직 라운드를 시작할 수 없어요.",409);
+        room.opens=clock+2000;
+      }else if(action==="duel.answer"){
+        const choice=integer(data.choice,1,4);
+        if(index<room.results.length)return duelView(room,actor.id,clock);
+        ensure(room.opens && clock>=room.opens && index===room.results.length,"현재 라운드를 확인해 주세요.",409);
+        if(!room.choices[actor.id]){
+          room.choices[actor.id]=choice;
+          if(choice===questionById.get(room.ids[index])!.answer)closeRound(room,actor.id);
+          else if(Object.keys(room.choices).length===2)closeRound(room,null);
+        }
+      }else throw new Failure("알 수 없는 요청이에요.",400);
+    }
+    await put("duel",room.code,room.host.id,room);
+    return duelView(room,actor.id,clock);
+  });
 }
 function aiView({answer, explanation, ...record}:StoredAI):AIResult {
   return record.kind === "explain" ? {...record,explanation} : record;
@@ -172,6 +245,7 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
   }
   ensure(user,"로그인 후 이용해 주세요.",401);
   const owner = user.id;
+  if (action.startsWith("duel.")) return duel(action,data,user);
   if (action.startsWith("ai.")) return ai(action,data,owner);
   if (action.startsWith("admin.")) { ensure(isAdmin(email),"관리자만 볼 수 있어요.",403); return admin(action,data); }
   return atomic(async()=>{
@@ -344,54 +418,6 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
         }
         await put("post",post.id,post.owner,post);
         return post;
-      }
-      case "challenge.list": return (await all<StoredChallenge>("challenge")).filter(c=>c.owner.id===owner || c.guest?.id===owner).reverse().map(c=>challengeView(c,owner));
-      case "challenge.new": {
-        const key = owner+":"+id(data.requestId);
-        const previous = await get<StoredChallenge>("challenge",key,owner);
-        if(previous) return challengeView(previous,owner);
-        const ids = draw(false,5);
-        const challenge:StoredChallenge={id:key,owner:user,invite:randomBytes(24).toString("base64url"),ids,date:now(),entries:{[owner]:{answers:ids.map(()=>0),submitted:false}}};
-        await put("challenge",key,owner,challenge);
-        return challengeView(challenge,owner);
-      }
-      case "challenge.join": {
-        const invite=id(data.invite);
-        const challenge=(await all<StoredChallenge>("challenge")).find(c=>c.invite===invite);
-        ensure(challenge,"초대장을 찾을 수 없어요.",404);
-        ensure(challenge.entries[challenge.owner.id].submitted,"초대가 아직 열리지 않았어요.",409);
-        ensure(challenge.owner.id!==owner,"본인의 도전장에는 참가할 수 없어요.",409);
-        ensure(!challenge.guest || challenge.guest.id===owner,"이미 참가자가 있는 도전장이에요.",409);
-        if(!challenge.guest) {
-          challenge.guest=user;
-          challenge.entries[owner]={answers:challenge.ids.map(()=>0),submitted:false};
-          await put("challenge",challenge.id,challenge.owner.id,challenge);
-        }
-        return challengeView(challenge,owner);
-      }
-      case "challenge.answer":
-      case "challenge.submit": {
-        const challenge=await get<StoredChallenge>("challenge",id(data.id));
-        ensure(challenge&&(challenge.owner.id===owner||challenge.guest?.id===owner),"도전장을 찾을 수 없어요.",404);
-        const entry=challenge.entries[owner];
-        if(action==="challenge.answer") {
-          ensure(!entry.submitted,"이미 제출한 답안이에요.",409);
-          const index=integer(data.index,0,4);
-          if(data.choice!==undefined)entry.answers[index]=integer(data.choice,1,4);
-          if(data.confidence!==undefined){
-            const confidence=text(data.confidence,1,10);
-            ensure(confidences.includes(confidence));
-            (entry.confidences??=challenge.ids.map(()=>""))[index]=confidence;
-          }
-        } else if(!entry.submitted) {
-          ensure(entry.answers.every(Boolean)&&entry.confidences?.every(Boolean),"다섯 문항의 답과 확신도를 모두 골라 주세요.");
-          challenge.feedback??=challenge.ids.map(feedback);
-          entry.score=entry.answers.filter((choice,index)=>choice===challenge.feedback![index].answer).length*20;
-          entry.submitted=true;
-          entry.submittedAt=now();
-        }
-        await put("challenge",challenge.id,challenge.owner.id,challenge);
-        return challengeView(challenge,owner);
       }
       case "group.list": return (await all<StoredGroup>("group")).map(group=>groupView(group,owner));
       case "group.new": {
@@ -644,7 +670,7 @@ export async function POST(request:NextRequest) {
       await query("UPDATE sessions SET expires=? WHERE hash=? AND expires>? AND EXISTS (SELECT 1 FROM session_deadlines WHERE hash=sessions.hash AND absolute_end>?)",Date.now()+idleMs,hash(token),Date.now(),Date.now());
     }
     const row=token?(await query("SELECT accounts.id, accounts.nickname, accounts.email FROM sessions JOIN accounts ON accounts.id=sessions.owner JOIN session_deadlines ON session_deadlines.hash=sessions.hash WHERE sessions.hash=? AND expires>? AND absolute_end>?",hash(token),Date.now(),Date.now())).rows[0]:undefined;
-    // Keep the email out of the Account object: accounts are embedded in shared records (challenges).
+    // Keep the email out of the Account object: accounts are embedded in shared room records.
     const user:Account|undefined=row?{id:String(row.id),nickname:String(row.nickname)}:undefined;
     if(action==="session.check"||action==="session.activity")return result({user:user??null});
     const email=row?String(row.email):"";

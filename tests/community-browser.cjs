@@ -81,28 +81,26 @@ async function boardAndChat(owner,peer) {
   await mine.locator(".chat-msg:not(.mine)").getByText("다른 계정에서 보낸 메시지").waitFor();
 }
 
-async function submitChallenge(page) {
-  const cards=page.locator(".challenge-question");
+async function quizDuel(owner,peer) {
+  await visit(owner,"퀴즈 대결");
+  await button(owner,"방 만들기").click();
+  await peer.goto(await owner.getByLabel("초대 링크").inputValue());
+  await button(peer,"참가하기").click();
+  await button(owner,"대결 시작").click();
+  const {questionById}=require("../.test-build/lib/question-bank");
+  const code=new URL(owner.url()).searchParams.get("room");
   for(let i=0;i<5;i++){
-    await cards.nth(i).getByRole("radio").first().click();
-    await button(cards.nth(i),"확실해요").click();
+    if(i===2)await peer.reload();
+    const heading=owner.locator(".duel-room h3.preserve-lines");
+    await heading.waitFor();
+    const live=await api(owner,"duel.state",{code});
+    const q=questionById.get(live.questionId);
+    await peer.locator(".duel-answers button").nth(q.answer-1).click();
+    if(i<4)await button(owner,"다음 라운드").click();
   }
-  page.once("dialog",dialog=>dialog.accept());
-  await button(page,"답안 최종 제출").click();
-}
-
-async function challenge(owner,peer) {
-  await visit(owner,"도전장");
-  await button(owner,/새 도전장 만들기/).click();
-  await submitChallenge(owner);
-  const link=await owner.getByLabel("초대 링크",{exact:true}).inputValue();
-  await peer.goto(link);
-  await button(peer,"도전 수락하기").click();
-  await submitChallenge(peer);
-  await peer.locator(".versus-result").waitFor();
-  assert.equal(await peer.locator(".challenge-question .note-explanation").count(),5);
-  await owner.reload();await owner.locator(".versus-result").waitFor();
-  assert.equal(await owner.locator(".versus-result").innerText(),await peer.locator(".versus-result").innerText());
+  await owner.getByText("패배",{exact:true}).waitFor();
+  await peer.getByText("승리",{exact:true}).waitFor();
+  assert.equal(await peer.locator(".duel-room details").count(),5);
 }
 
 async function reportAndResolve(owner,admin) {
@@ -132,7 +130,7 @@ async function reportAndResolve(owner,admin) {
     await signIn(owner,"community-"+run+"@example.test","Community-test-713!");
     await signIn(peer,"admin@example.test","Operator-key-2026!");
     await boardAndChat(owner,peer);console.log("PASS: public board, search across pages, edit/delete, comments and two-account chat");
-    await challenge(owner,peer);console.log("PASS: challenge author, invitation, acceptance, both submissions and results");
+    await quizDuel(owner,peer);console.log("PASS: two-player live quiz, reconnect, five rounds and results");
     await reportAndResolve(owner,peer);console.log("PASS: report submission, admin cancellation, resolution, reopen and navigation");
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
