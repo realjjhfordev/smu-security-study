@@ -7,7 +7,7 @@
 
 **12월 6일 운영 점검**에서 테스트 계정으로 학습·복습, 실제 Gemini 생성·채점, 주간 랭킹과 실시간 대결방을 확인했습니다. 두 계정 간 대결과 관리자 처리는 별도 DB에서 검증했습니다. [기능별 검증 결과](docs/capstone/working/quality-results.md)
 
-비회원은 첫 화면에서 체험 문제로 이동할 수 있습니다. 로그인 후에는 시작 가이드, 개인 성장 레벨·배지, 주간 랭킹을 볼 수 있습니다. 문제 화면에서는 숫자 1~4로 답을, Q/W/E로 확신도를 선택하고 Enter로 제출합니다. 모바일에서는 하단 메뉴의 더보기에서 퀴즈 대결과 나머지 학습 도구를 엽니다.
+비회원은 첫 화면에서 체험 문제로 이동할 수 있습니다. 로그인 후에는 시작 가이드, 학습 랭킹(티어·주간 순위)과 도전과제를 볼 수 있습니다. 문제 화면에서는 숫자 1~4로 답을, Q/W/E로 확신도를 선택하고 Enter로 제출합니다. 모바일에서는 하단 메뉴의 더보기에서 퀴즈 대결과 나머지 학습 도구를 엽니다.
 
 ## 문서
 
@@ -15,7 +15,7 @@
 | --- | --- |
 | [마일스톤](마일스톤.md) | 단계별 할 일과 진행 상태. 작업을 시작할 때 여기서 출발합니다 |
 | [요구사항 분석서](docs/capstone/README.md) | 필수 기능 33개·선택 기능 2개·추가 기능 14개, 비기능·데이터·업무 규칙과 수용시험 24개 |
-| [M10 추가 기능](docs/capstone/milestones/M10.md) | 이메일 인증, 학습 도구, XP·레벨·배지, 체험·다크 모드·PWA, 관리자 대시보드 |
+| [M10 추가 기능](docs/capstone/milestones/M10.md) | 이메일 인증, 학습 도구, 학습 랭킹·도전과제, AI 난이도 선택, 체험·다크 모드·PWA, 관리자 대시보드 |
 | [기능 색인](docs/capstone/requirements/INDEX.md) | 기능별 담당자와 현재 구현 상태 |
 | [시험 색인](docs/capstone/tests/INDEX.md) | 수용시험 절차와 공통 준비 |
 | [AI 작업 안내](docs/capstone/AI-작업안내.md) | Claude·Codex 등에 작업을 맡길 때 읽힐 규칙 |
@@ -37,11 +37,12 @@
 | 개념학습 | 7 PART · 42 SECTION 개념요약, 검색·필터, 관련 문제 연결, 학습 완료 표시, 보안 용어 52개 뜻 보기 |
 | 문제풀이 | 703문항 서버 채점, 확신도, 해설·법령 근거, 북마크, 문제 오류 신고, 비회원 체험 5문제 |
 | 복습·분석 | 첫 풀이 정답률, 복습 목록, 단원별 약점 지도, 오답노트 인쇄·PDF |
-| 대시보드 | 오늘의 문제 3개, 연속 학습일, 시험 D-day, 학습 통계, 개인 레벨·배지 14종, 학습 랭킹·티어·도전과제 4종 |
+| 대시보드 | 시작 가이드, 오늘의 문제 3개, 연속 학습일, 시험 D-day, 학습 통계, 학습 랭킹(티어 방패·주간 1~3위 시상대·내 순위), 도전과제 16종 |
 | AI 학습 | Gemini 추가 해설, 난이도(더 쉽게·비슷하게·더 어렵게)를 고르는 보완문제 생성·채점 |
 | 시험 준비 | 학습 일정 추천 캘린더, 랜덤 모의고사 |
 | 함께 공부 | 1:1 퀴즈 대결, 정보공유 게시판·댓글, 스터디그룹·채팅 |
 | 계정·보안 | 이메일 인증번호 가입, 비밀번호 재설정, 로그인 시도 제한, 비밀번호 강도 검사, 세션 쿠키(HttpOnly·SameSite) |
+| 디자인 | Pretendard 글꼴, 색 역할(남색=구조·금색=보상·초록/빨강=정오답), 밝은 사이드바, 라이트·다크 모드, 동작 줄이기 설정 존중 |
 | 사용성 | 비회원 소개 화면(체험 문제·가입 안내), 신규 회원 시작 가이드, 문제풀이 단축키(1–4·Q/W/E·Enter·←→), 모바일 하단 탭바, `Ctrl+K` 통합 검색, 다크 모드, 로딩 스켈레톤, 홈 화면 설치(PWA), 링크 미리보기 |
 | 운영 | 관리자 대시보드: 가입·학습 통계, 정답률 낮은 문제, 신고 처리 |
 
@@ -61,7 +62,7 @@
 
 ## 현재 상태
 
-2026-12-06 기준 PR #27까지 main에 병합했습니다. 이번 점검에서는 운영 기능과 별도 DB의 자동 검사를 실행했습니다. [실행 범위와 결과](docs/capstone/working/quality-results.md)
+2026-12-06 기준 PR #30까지 main에 병합해 Vercel 운영에 배포했습니다. 자동 검사 10종(`typecheck`, `test:content`, `test:questions`, `test:planner`, `test:daily`, `test:xp`, `test:dom`, `test:server`, `test:browser`, `test:community`)이 모두 통과했고, AI 보완문제 난이도 선택은 운영 Gemini로 동작을 확인했습니다. [실행 범위와 결과](docs/capstone/working/quality-results.md)
 
 이전 기록: 2026-12-01 기준 PR #18까지 main에 병합했습니다. Vercel 운영 주소에서 과목별 20문항 출제와 최근 모의고사 성적을 이용한 추천 안내를 확인했습니다. 로컬 운영 빌드에서 직접 제출한 회차의 배정·채점 결과는 [검증 기록](docs/capstone/working/quality-results.md#정보보안기사-과목-분류-재검증)에 있습니다.
 
@@ -99,7 +100,7 @@ npm run dev        # http://localhost:3000
 | `npm run test:content` | 개념 자료 검사 |
 | `npm run test:questions` | 문제 자료 검사(번호 중복, 보기 4개, 정답 범위, 개념 연결) |
 | `npm run test:planner` | 추천 범위·시간·복습 간격 검사 |
-| `npm run test:daily` | 오늘의 문제·연속 학습·D-day·용어 매칭·비밀번호 규칙, XP·레벨·배지 계산 검사 |
+| `npm run test:daily` | 오늘의 문제·연속 학습·D-day·용어 매칭·비밀번호 규칙, 학습 배지 조건 검사 |
 | `npm run test:xp` | 첫 정답·복습 보상, 한국 날짜와 주간 경계, 과목 매핑, 티어·도전과제 검사 |
 | `npm run test:dom` | React 화면 동작 검사(jsdom, 703문항 제출 포함) |
 | `npm run test:server -- http://127.0.0.1:3002` | 실행 중인 앱의 인증번호·재설정·계정·채점·권한·관리자·일정·커뮤니티 통합 검사 |
@@ -142,11 +143,15 @@ BASE_URL=http://127.0.0.1:3002 npm run test:browser
 | `src/components/QuestionPractice.tsx` | 문제 검색과 풀이, 북마크·신고, 체험 모드 |
 | `src/components/StudyTools.tsx` | 오늘의 문제·D-day, 약점 지도, 북마크, 오답노트, 신고, 통합 검색 |
 | `src/components/AdminPanel.tsx` | 관리자 대시보드 |
+| `src/components/XpPanel.tsx` | 학습 랭킹: 티어 방패, 주간 시상대·순위, 도전과제 |
+| `src/components/QuizDuel.tsx` | 1:1 실시간 퀴즈 대결(대기실·점수판·라운드) |
+| `src/components/AIPractice.tsx` | AI 추가 해설, 난이도별 보완문제 생성·채점, AI 학습 기록 |
+| `src/components/GuestLanding.tsx`, `src/components/StartGuide.tsx`, `src/components/MobileTabBar.tsx` | 비회원 소개 화면, 신규 회원 시작 가이드, 모바일 하단 탭바 |
 | `src/components/AuthForm.tsx` | 가입·로그인·비밀번호 재설정과 인증번호·강도 표시 |
 | `src/components/HeaderAuth.tsx` | 로그인 상태 헤더, 다크 모드 전환, 서비스 워커 등록 |
 | `src/app/api/study/route.ts` | 모든 서버 기능(인증·채점·기록·관리자) |
 | `src/lib/server/mail.ts` | 인증번호 메일 발송(Gmail SMTP·Resend) |
-| `src/lib/daily.ts`, `src/lib/password-strength.ts`, `src/lib/preview.ts`, `src/lib/progress.ts` | 오늘의 문제·연속 학습, 비밀번호 규칙, 체험 문제 목록, XP·레벨·배지 |
+| `src/lib/daily.ts`, `src/lib/password-strength.ts`, `src/lib/preview.ts`, `src/lib/progress.ts` | 오늘의 문제·연속 학습, 비밀번호 규칙, 체험 문제 목록, 학습 배지 조건 |
 | `src/content/glossary.ts` | 보안 용어 사전 |
 | `src/components/LessonContent.tsx` | 개념요약 본문 |
 | `src/content/curriculum.ts` | PART·SECTION 목차 |
@@ -155,6 +160,7 @@ BASE_URL=http://127.0.0.1:3002 npm run test:browser
 | `src/content/part7-questions.ts` | PART 7 정보보호론 변형 176문항과 법령 근거 |
 | `tests/` | 자료·단위·화면·서버 통합 검사 스크립트 |
 | `public/sw.js`, `src/app/manifest.ts`, `public/og.png` | PWA 오프라인 지원, 앱 설치 정보, 링크 미리보기 이미지 |
+| `public/fonts/pretendard/` | Pretendard 가변 글꼴(SIL OFL, 필요한 글자 조각만 내려받음) |
 
 ## 규칙
 
@@ -166,7 +172,13 @@ BASE_URL=http://127.0.0.1:3002 npm run test:browser
 
 로그인 후 대시보드에서 누적 XP와 티어, 주간 상위 10명과 내 순위, 도전과제 진행도를 확인할 수 있습니다. 일반 문제의 첫 정답은 10 XP, 이전에 틀렸거나 확신이 없었던 문제를 한국 날짜 기준 다른 날 맞히면 5 XP를 지급합니다. 두 보상은 각각 문제당 한 번이며 같은 제출에서 함께 받을 수 있습니다. 기존 일반 풀이 기록도 당시 풀이 날짜로 반영합니다.
 
-주간 랭킹은 한국 시간 월요일 0시에 시작하며, 같은 점수는 공동 순위입니다. 누적 XP 기준으로 브론즈(0), 실버(100), 골드(500), 플래티넘(1,500), 다이아(3,500)로 승급합니다. 도전과제 네 종은 첫 정답, 약점 복습, 공식 5과목 학습, 서로 다른 문제 100개 정답을 기준으로 달성합니다. 보상 규칙은 `npm run test:xp`로 검증합니다.
+주간 랭킹은 한국 시간 월요일 0시에 시작하며, 같은 점수는 공동 순위입니다. 누적 XP 기준으로 브론즈(0), 실버(100), 골드(500), 플래티넘(1,500), 다이아(3,500)로 승급합니다. 도전과제는 16종입니다. 서버 4종(첫 정답, 약점 복습, 공식 5과목 학습, 서로 다른 문제 100개 정답)에 학습 배지 12종(문제 수, 10연속 정답, 단원 완료, PART 정복, 3·7·30일 연속 학습, 모의고사)을 더해 진행 링으로 보여 줍니다. XP는 서버 XP 하나만 표시합니다. 보상 규칙은 `npm run test:xp`, 학습 배지는 `npm run test:daily`로 검증합니다.
+
+## AI 보완문제 난이도
+
+문제를 채점한 뒤 AI 튜터에서 **더 쉽게 · 비슷하게 · 더 어렵게** 중 하나를 골라 같은 개념의 새 문제를 만들 수 있습니다. 더 쉽게는 핵심 개념 하나를 묻는 정의·구분형, 더 어렵게는 사례형 적용이나 비슷한 개념 비교 문제로 만듭니다. 오답이면 '더 쉽게', '확실해요'로 맞혔으면 '더 어렵게'를 추천합니다. 한 풀이마다 난이도별 1문항씩 만들 수 있고, 문항마다 하루 AI 사용 횟수(10회)가 1회 줄어듭니다. 이전에 만든 보완문제는 '비슷하게'로 표시됩니다.
+
+PR 미리보기(Preview) 배포에서 AI를 쓰려면 Vercel 환경변수 `GEMINI_API_KEY`·`STUDY_AI_MODEL`을 Preview 환경에도 적용해야 합니다.
 
 ## 실시간 1:1 퀴즈 대결
 
