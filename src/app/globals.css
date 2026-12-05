@@ -447,3 +447,21 @@ html[data-theme=dark] .start-progress{background:#272f48}
 
 }
 @media print{.tabbar,.tabbar-sheet,.tabbar-backdrop{display:none!important}}
+
+.xp-panel {margin-block:1rem}
+.xp-panel header,.xp-panel li {display:flex;align-items:center;gap:.75rem;justify-content:space-between}
+.xp-panel h2 {margin:0}
+.xp-panel progress {width:100%;accent-color:var(--accent)}
+.xp-panel details {margin:.85rem 0;padding:.7rem 0;border-top:1px solid var(--line)}
+.xp-panel summary {cursor:pointer;font-weight:650}
+.xp-panel ol,.xp-panel ul {padding:0;margin:.45rem 0;list-style:none}
+.xp-panel li {padding:.35rem 0}
+.xp-panel li b {flex:1;overflow-wrap:anywhere}
+.xp-panel li span {white-space:nowrap}
+.xp-panel li small {display:block}
+.xp-tier::before {content:"◆";margin-inline-end:.3em;color:var(--tier-color)}
+.xp-tier[data-tier="브론즈"] {--tier-color:#aa6746}
+.xp-tier[data-tier="실버"] {--tier-color:#8293a5}
+.xp-tier[data-tier="골드"] {--tier-color:#bd8a17}
+.xp-tier[data-tier="플래티넘"] {--tier-color:#218a78}
+.xp-tier[data-tier="다이아"] {--tier-color:#4385d1}
