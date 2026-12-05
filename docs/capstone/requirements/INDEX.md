@@ -24,10 +24,10 @@
 | [FR-AI-01](ai/FR-AI-01.md) | 선택 답안에 대한 AI 추가 해설 | 정유민 | [M04](../milestones/M04.md) | 운영 Gemini 추가 해설 생성 확인 |
 | [FR-AI-02](ai/FR-AI-02.md) | 같은 출제포인트의 보완문제 생성 | 정유민 및 윤도경 | [M04](../milestones/M04.md) | 클라우드에서 실제 Gemini 생성·채점 확인 |
 | [FR-AI-03](ai/FR-AI-03.md) | AI 요청 상태와 한도 관리 | 정유민 | [M04](../milestones/M04.md) | 서버 한도·오류 안내 구현 · 전체 한도 검수 대기 |
-| [FR-CHL-01](chl/FR-CHL-01.md) | 도전장 생성 | 이재윤 | [M05](../milestones/M05.md) | 구현 · 로컬 도전장 통합 검사 확인 |
-| [FR-CHL-02](chl/FR-CHL-02.md) | 초대 링크와 참가 | 이재윤 | [M05](../milestones/M05.md) | 구현 · 로컬 도전장 통합 검사 확인 |
-| [FR-CHL-03](chl/FR-CHL-03.md) | 도전장 답안 최종 제출 | 이재윤 및 윤도경 | [M05](../milestones/M05.md) | 구현 · 로컬 도전장 통합 검사 확인 |
-| [FR-CHL-04](chl/FR-CHL-04.md) | 도전장 결과와 내 목록 | 이재윤 | [M05](../milestones/M05.md) | 구현 · 로컬 도전장 통합 검사 확인 |
+| [FR-CHL-01](chl/FR-CHL-01.md) | 대결방 생성 | 이재윤 | [M05](../milestones/M05.md) | 구현 · 5라운드 다계정 검사 |
+| [FR-CHL-02](chl/FR-CHL-02.md) | 초대 링크·코드와 참가 | 이재윤 | [M05](../milestones/M05.md) | 구현 · 5라운드 다계정 검사 |
+| [FR-CHL-03](chl/FR-CHL-03.md) | 라운드 답안과 득점 | 이재윤 및 윤도경 | [M05](../milestones/M05.md) | 구현 · 5라운드 다계정 검사 |
+| [FR-CHL-04](chl/FR-CHL-04.md) | 대결 결과와 내 방 목록 | 이재윤 | [M05](../milestones/M05.md) | 구현 · 5라운드 다계정 검사 |
 | [FR-COM-01](com/FR-COM-01.md) | 게시글 목록과 상세 조회 | 안재우 | [M06](../milestones/M06.md) | 구현 · 로컬 게시판 통합 검사 확인 |
 | [FR-COM-02](com/FR-COM-02.md) | 게시글 작성 | 안재우 | [M06](../milestones/M06.md) | 구현 · 로컬 게시판 통합 검사 확인 |
 | [FR-COM-03](com/FR-COM-03.md) | 게시글 수정과 삭제 | 안재우 | [M06](../milestones/M06.md) | 구현 · 로컬 게시판 통합 검사 확인 |
@@ -55,7 +55,7 @@
 | [FR-REV-05](rev/FR-REV-05.md) | 오답노트 인쇄·PDF | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · PDF 출력 확인 |
 | [FR-REV-06](rev/FR-REV-06.md) | 단원별 약점 지도 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 화면 확인 |
 | [FR-REV-07](rev/FR-REV-07.md) | 오늘의 문제·연속 학습·시험 D-day | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 단위 검사 확인 |
-| [FR-REV-08](rev/FR-REV-08.md) | XP·레벨·배지 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 단위 검사 확인 |
+| [FR-REV-08](rev/FR-REV-08.md) | 개인 성장·랭킹 XP·티어·도전과제 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 단위 검사 확인 |
 | [FR-LRN-05](lrn/FR-LRN-05.md) | 보안 용어 사전과 통합 검색 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 용어 설명 검수 대기 |
 | [FR-QST-05](qst/FR-QST-05.md) | 문제 오류 신고 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 확인 |
 | [FR-QST-06](qst/FR-QST-06.md) | 비회원 체험 문제 | 팀에서 배정 | [M10](../milestones/M10.md) | 구현 · 서버 통합 검사 확인 |

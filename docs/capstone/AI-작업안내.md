@@ -16,7 +16,7 @@
 | 질문 | 필요한 파일 |
 | --- | --- |
 | 필수 범위인가? | [scope.md](common/scope.md) |
-| 최초 정답률·복습·도전장·AI 호출 규칙은? | [rules.md](common/rules.md) |
+| 최초 정답률·복습·퀴즈 대결·AI 호출 규칙은? | [rules.md](common/rules.md) |
 | 누가 읽고 저장할 수 있나? 데이터 관계는? | [data.md](common/data.md) |
 | 화면과 서버의 역할은? | [interfaces.md](common/interfaces.md) |
 | 보안·오류·성능 검증 기준은? | [quality.md](common/quality.md) |

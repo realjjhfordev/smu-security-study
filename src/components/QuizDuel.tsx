@@ -63,7 +63,7 @@ export default function QuizDuel({user,onPractice}:{user:Account;onPractice:(id:
   }
   const q=room?.questionId?questionById.get(room.questionId):undefined;
   const host=room?.host.id===user.id;
-  const last=room?.results.at(-1);
+  const last=room?.results[room.results.length-1];
   const winner=room&&room.guest?(room.scores[room.host.id]===room.scores[room.guest.id]?"무승부":room.scores[user.id]>room.scores[host?room.guest.id:room.host.id]?"승리":"패배"):"";
   return <>
     <header className="workspace-heading"><p className="eyebrow">1:1 QUIZ</p><h1>퀴즈 대결</h1><p>두 사람이 같은 5문제를 풀어요. 한 문제에 한 번씩 답할 수 있고 먼저 정답을 맞히면 1점을 얻어요.</p></header>
