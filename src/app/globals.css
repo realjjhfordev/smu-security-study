@@ -679,3 +679,18 @@ html[data-theme=dark] .landing-final{background:#1A2350}
 }
 .podium{max-width:560px;margin-inline:auto}
 .podium-1 .podium-step{height:80px}.podium-2 .podium-step{height:58px}.podium-3 .podium-step{height:44px}
+/* AI practice difficulty */
+.ai-levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
+.ai-levels-label{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--ink)}
+.ai-level{display:grid;gap:2px;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);position:relative}
+.ai-level b{font-size:14px;color:var(--ink)}.ai-level small{font-size:11px;color:var(--muted);font-weight:500}
+.ai-level-easier b{color:var(--mint)}.ai-level-harder b{color:var(--coral)}
+.ai-level.suggested{border-color:var(--sm-blue);background:var(--soft)}
+.ai-level.suggested:after{content:'추천';position:absolute;top:-9px;right:10px;font-size:10px;font-weight:800;color:#fff;background:var(--sm-blue);border-radius:5px;padding:1px 6px}
+.ai-level:disabled b{color:var(--muted)}
+.ai-level-hint{grid-column:1/-1;font-size:12px!important;color:var(--muted)!important;margin:2px 0 0!important}
+.ai-diff{display:inline-block;font-size:11px;font-weight:800;border-radius:5px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+.ai-diff-easier{background:var(--mint-soft);color:var(--mint)}.ai-diff-same{background:var(--soft);color:var(--sm-blue)}.ai-diff-harder{background:var(--coral-soft);color:var(--coral)}
+@media(max-width:760px){.ai-levels{grid-template-columns:1fr}}
+.ai-level.made,.ai-level.made:disabled{opacity:1;background:var(--soft);border-color:transparent;cursor:default}
+.ai-level.made b{color:var(--ink)}.ai-level.made small:after{content:' · 아래에서 풀어 보세요'}

@@ -105,10 +105,18 @@ async function adminChecks(userCookie){
   assert.equal(other.completed.length,0);
   await request("ai.generate",{attemptId:data.requestId,kind:"explain"},b.cookie,404);
   if(!process.env.GEMINI_API_KEY||!process.env.STUDY_AI_MODEL)await request("ai.generate",{attemptId:data.requestId,kind:"explain"},a.cookie,503);
+  // Difficulty is validated before the AI call: only questions take it, and only these three values.
+  await request("ai.generate",{attemptId:data.requestId,kind:"question",difficulty:"extreme"},a.cookie,400);
+  await request("ai.generate",{attemptId:data.requestId,kind:"explain",difficulty:"harder"},a.cookie,400);
+  if(!process.env.GEMINI_API_KEY||!process.env.STUDY_AI_MODEL)for(const difficulty of ["easier","same","harder"])await request("ai.generate",{attemptId:data.requestId,kind:"question",difficulty},a.cookie,503);
   if(process.env.TEST_LIVE_GEMINI==="1") {
     const generated=async(kind)=>(await request("ai.generate",{attemptId:data.requestId,kind})).value;
     assert.ok((await generated("explain")).explanation);
     const quiz=await generated("question");
+    const levels=await Promise.all(["easier","harder"].map(async difficulty=>(await request("ai.generate",{attemptId:data.requestId,kind:"question",difficulty})).value));
+    assert.deepEqual(levels.map(q=>q.difficulty),["easier","harder"]);
+    assert.ok(levels.every(q=>q.id!==quiz.id&&q.options.length===4&&q.answer===undefined));
+    assert.equal((await request("ai.list",{attemptId:data.requestId})).value.filter(item=>item.kind==="question").length,3);
     assert.equal(quiz.options.length,4);
     assert.equal(quiz.answer,undefined);
     assert.equal(quiz.explanation,undefined);
@@ -118,7 +126,7 @@ async function adminChecks(userCookie){
     assert.deepEqual((await request("ai.grade",grade)).value,result);
     await request("ai.grade",{...grade,choice:2},activeCookie,409);
     assert.deepEqual((await request("ai.list")).value.find(item=>item.id===quiz.id),result);
-    console.log("PASS: live Gemini explanation, quiz generation, grading and history");
+    console.log("PASS: live Gemini explanation, quiz generation at three difficulties, grading and history");
   }
   await request("logout");
   assert.equal((await request("profile")).value.user,null);
