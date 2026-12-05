@@ -9,5 +9,5 @@ export type PlanConfig = {industrial:boolean;goal:number;exam:string;minutes:num
 export type PlanState = {config:PlanConfig;scores:Record<string,string>;done:Record<string,string[]>;days?:StudyDay[]};
 export type Post = {id:string;owner:string;author:string;title:string;body:string;date:string;updated:string;comments:{id:string;author:string;body:string;date:string}[]};
 export type PostPage = {items:(Omit<Post,"comments"> & {commentCount:number})[];total:number;offset:number};
-export type AIResult = {id:string;attemptId:string;kind:"explain"|"question"; explanation?:string;question?:string;options?:string[];graded?:{answer:number;explanation:string;choice:number}};
+export type AIResult = {id:string;attemptId:string;kind:"explain"|"question";difficulty?:"easier"|"harder"; explanation?:string;question?:string;options?:string[];graded?:{answer:number;explanation:string;choice:number}};
 export type Group = {id:string;owner:string;name:string;members:number;joined:boolean;messages?:{id:string;author:string;body:string;date:string;mine:boolean}[]};
