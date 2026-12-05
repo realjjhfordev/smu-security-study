@@ -1,3 +1,4 @@
+import {awardXp,migrateXp,xpDashboard} from "@/lib/server/xp";
 import {createHash, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
 import {NextRequest, NextResponse} from "next/server";
@@ -175,6 +176,7 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
   if (action.startsWith("admin.")) { ensure(isAdmin(email),"관리자만 볼 수 있어요.",403); return admin(action,data); }
   return atomic(async()=>{
     switch(action) {
+      case "xp.dashboard": await migrateXp(); return xpDashboard(owner);
       case "profile": return {user, attempts:await all<QuestionAttempt>("attempt",owner), completed:await get<number[]>("completed",owner,owner)??[], bookmarks:await get<string[]>("bookmark",owner,owner)??[], admin:isAdmin(email)};
       case "bookmark": {
         const questionId=id(data.questionId);
@@ -211,15 +213,18 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
         const key = owner+":"+requestId;
         const choice = integer(data.choice,1,4), confidence = text(data.confidence,1,10);
         ensure(questionById.has(questionId)&&confidences.includes(confidence));
-        const saved = await get<QuestionAttempt>("attempt",key,owner);
+        const saved = await get<QuestionAttempt & {reward?:import("@/lib/study-xp").Reward}>("attempt",key,owner);
         if (saved) {
           ensure(saved.questionId===questionId && saved.choice===choice && saved.confidence===confidence,"제출 정보가 변경되었어요.",409);
-          return {attempt:saved,feedback:feedback(saved.questionId)};
+          const {reward,...attempt}=saved;
+          return {attempt,feedback:feedback(saved.questionId),reward};
         }
         const details = feedback(questionId);
         const attempt = {id:requestId,questionId,choice,confidence,correct:choice===details.answer,date:now()};
-        await put("attempt",key,owner,attempt);
-        return {attempt,feedback:details};
+        await migrateXp();
+        const reward=await awardXp(owner,attempt,questionById.get(questionId)!.partId);
+        await put("attempt",key,owner,{...attempt,reward});
+        return {attempt,feedback:details,reward};
       }
       case "completed": {
         const section = integer(data.section,1,sections.length);

@@ -1,8 +1,9 @@
+import type {Reward} from "./study-xp";
 import type {Feedback, Account} from "./study-client";
 import type {StudyDay} from "./study-plan";
 import type {QuestionAttempt} from "./question-bank";
 
-export type AttemptResult = {attempt:QuestionAttempt; feedback:Feedback};
+export type AttemptResult = {attempt:QuestionAttempt; feedback:Feedback; reward?:Reward};
 export type Exam = {id:string;date:string;industrial:boolean;ids:string[];answers:number[];position:number;submitted:boolean;submittedAt?:string;results?:Feedback[];correct?:number;subjects?:{subject:number;correct:number;total:number}[]};
 export type PlanConfig = {industrial:boolean;goal:number;exam:string;minutes:number;days:number[];included:string[];excluded:string[];target?:number};
 export type PlanState = {config:PlanConfig;scores:Record<string,string>;done:Record<string,string[]>;days?:StudyDay[]};

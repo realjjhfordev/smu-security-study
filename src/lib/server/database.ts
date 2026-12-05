@@ -22,6 +22,10 @@ function schema(orderColumn:string) {
       hash TEXT PRIMARY KEY, owner TEXT NOT NULL, expires BIGINT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS session_deadlines (hash TEXT PRIMARY KEY, absolute_end BIGINT NOT NULL);
+    CREATE TABLE IF NOT EXISTS study_xp (
+      owner TEXT PRIMARY KEY, state TEXT NOT NULL, week TEXT NOT NULL, weekly INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS study_xp_week ON study_xp(week,weekly);
     CREATE TABLE IF NOT EXISTS records (
       ${orderColumn}
       kind TEXT NOT NULL, id TEXT NOT NULL, owner TEXT NOT NULL, value TEXT NOT NULL,
