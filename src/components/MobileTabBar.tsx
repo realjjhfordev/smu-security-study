@@ -17,7 +17,7 @@ export default function MobileTabBar({tabs,active,onNavigate,labels}:{tabs:strin
   const more=tabs.filter(t=>!primary.includes(t));
   const moreActive=more.includes(active);
   const item=(tab:string,className="")=>{
-    const index=["대시보드","개념학습","문제풀이","복습·분석","AI 학습","도전장","게시판","회원","시험 일정","모의고사","관리자"].indexOf(tab);
+    const index=["대시보드","개념학습","문제풀이","복습·분석","AI 학습","퀴즈 대결","게시판","회원","시험 일정","모의고사","관리자"].indexOf(tab);
     const content=<><StudyIcon index={index}/><span>{labels[tab]??tab}</span></>;
     const cls=`${className}${active===tab?" on":""}`;
     const current=active===tab?"page" as const:undefined;

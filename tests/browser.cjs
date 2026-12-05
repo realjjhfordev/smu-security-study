@@ -104,7 +104,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:3211';
  await page.reload();
  await page.getByRole('button',{name:'남은 일정 다시 추천'}).waitFor();
  assert.equal(await page.getByLabel('나의 필기시험일').inputValue(),examDate);
- for(const name of ['문제풀이','복습·분석','AI 학습','도전장','게시판']) {
+ for(const name of ['문제풀이','복습·분석','AI 학습','퀴즈 대결','게시판']) {
    await menu.getByRole('button',{name,exact:true}).click();
    await page.locator('.workspace-body h1').first().waitFor();
  }

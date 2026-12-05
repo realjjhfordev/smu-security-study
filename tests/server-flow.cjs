@@ -181,28 +181,50 @@ async function adminChecks(userCookie){
   assert.equal(edited.comments[0].author,"사용자B");
   await request("post.delete",{id:post.id});
 
-  const challengeData={requestId:randomUUID()};
-  const challenge=(await request("challenge.new",challengeData)).value;
-  assert.deepEqual((await request("challenge.new",challengeData)).value.ids,challenge.ids);
-  assert.equal(challenge.invite,undefined);
-  const challengeSubmit=async(cookie,correct)=>{
-    for(let i=0;i<5;i++){
-      const answer=questionById.get(challenge.ids[i]).answer;
-      await request("challenge.answer",{id:challenge.id,index:i,choice:i<correct?answer:answer%4+1,confidence:"확실해요"},cookie);
-    }
-    return (await request("challenge.submit",{id:challenge.id},cookie)).value;
-  };
-  const firstSubmission=await challengeSubmit(activeCookie,3);
-  assert.ok(firstSubmission.invite);
-  assert.equal(firstSubmission.results,undefined);
-  assert.equal(firstSubmission.scores,undefined);
-  await request("challenge.join",{invite:firstSubmission.invite},activeCookie,409);
-  assert.deepEqual((await request("challenge.join",{invite:firstSubmission.invite},b.cookie)).value.ids,challenge.ids);
-  await request("challenge.join",{invite:firstSubmission.invite},c.cookie,409);
-  assert.equal((await request("challenge.list",{},c.cookie)).value.length,0);
-  assert.deepEqual((await challengeSubmit(b.cookie,2)).scores,[60,40]);
-  await request("challenge.answer",{id:challenge.id,index:0,choice:1},activeCookie,409);
-  assert.deepEqual((await request("challenge.list")).value[0].scores,[60,40]);
+  const creation={requestId:randomUUID()};
+  const room=(await request("duel.new",creation)).value, code=room.code;
+  assert.equal((await request("duel.new",creation)).value.code,code);
+  await request("duel.start",{code,index:0},activeCookie,409);
+  await request("duel.state",{code},c.cookie,403);
+  await request("duel.join",{code},b.cookie);
+  await request("duel.join",{code},c.cookie,409);
+  await request("duel.start",{code,index:0},b.cookie,403);
+  const seen=new Set();
+  for(let index=0;index<5;index++){
+    let round=(await request("duel.start",{code,index})).value;
+    assert.equal(round.questionId,undefined);
+    await new Promise(done=>setTimeout(done,2100));
+    round=(await request("duel.state",{code},b.cookie)).value;
+    seen.add(round.questionId);
+    assert.equal(round.results.length,index);
+    const answer=questionById.get(round.questionId).answer;
+    const player=index%2?b.cookie:activeCookie;
+    const opponent=index%2?activeCookie:b.cookie;
+    const wrong={code,index,choice:answer%4+1};
+    assert.equal((await request("duel.answer",wrong,opponent)).value.phase,"playing");
+    await request("duel.answer",{code,index,choice:answer},opponent);
+    const submit={code,index,choice:answer};
+    const [graded,retry]=await Promise.all([request("duel.answer",submit,player),request("duel.answer",submit,player)]);
+    assert.deepEqual(graded.value.scores,retry.value.scores);
+    assert.equal(graded.value.results.length,index+1);
+    assert.equal(graded.value.results[index].feedback.answer,answer);
+    assert.equal(graded.value.phase,index===4?"finished":"review");
+  }
+  assert.equal(seen.size,5);
+  const final=(await request("duel.state",{code})).value;
+  assert.equal(final.scores[final.host.id],3);
+  assert.equal(final.scores[final.guest.id],2);
+  assert.ok((await request("duel.list",{},b.cookie)).value.includes(code));
+
+  const timeoutRoom=(await request("duel.new",{requestId:randomUUID()})).value.code;
+  await request("duel.join",{code:timeoutRoom},b.cookie);
+  const timed=(await request("duel.start",{code:timeoutRoom,index:0})).value;
+  await new Promise(done=>setTimeout(done,Math.max(0,timed.ends-Date.now())+100));
+  const expired=(await request("duel.answer",{code:timeoutRoom,index:0,choice:1})).value;
+  assert.equal(expired.phase,"review");
+  assert.equal(expired.results[0].winner,null);
+  assert.deepEqual(expired.results[0].choices,{});
+  assert.equal((await request("duel.start",{code:timeoutRoom,index:1})).value.index,1);
 
   const groupName="그룹 "+runId;
   await request("group.new",{name:groupName});
@@ -213,5 +235,5 @@ async function adminChecks(userCookie){
   await request("group.join",{id:group.id},b.cookie);
   assert.equal((await request("group.list",{},b.cookie)).value.find(value=>value.id===group.id).messages.length,1);
   await adminChecks((await account("일반사용자")).cookie);
-  console.log("PASS: admin access control, admin stats and report handling, guest preview, email codes, password reset, accounts, bookmarks, review notes, reports, server grading, isolation, mock results, plan history, board, challenge, and group access");
+  console.log("PASS: admin access control, admin stats and report handling, guest preview, email codes, password reset, accounts, bookmarks, review notes, reports, server grading, isolation, mock results, plan history, board, five-round live quiz, and group access");
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -465,3 +465,10 @@ html[data-theme=dark] .start-progress{background:#272f48}
 .xp-tier[data-tier="골드"] {--tier-color:#bd8a17}
 .xp-tier[data-tier="플래티넘"] {--tier-color:#218a78}
 .xp-tier[data-tier="다이아"] {--tier-color:#4385d1}
+
+.duel-room {margin-block:1rem}
+.duel-room .versus {justify-content:space-around;gap:.75rem;flex-wrap:wrap}
+.duel-room input {max-width:100%}
+.duel-room details {padding:.75rem 0;border-top:1px solid var(--line)}
+.duel-answers {display:grid;gap:.55rem}
+.duel-answers button {text-align:left;white-space:pre-wrap;padding:.8rem}

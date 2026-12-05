@@ -3,7 +3,7 @@ import BrandLink from "./BrandLink";
 import StudyIcon from "@/components/StudyIcon";
 import MobileTabBar from "./MobileTabBar";
 
-const tabs = ["대시보드", "개념학습", "문제풀이", "복습·분석", "AI 학습", "도전장", "게시판", "회원", "시험 일정", "모의고사"];
+const tabs = ["대시보드", "개념학습", "문제풀이", "복습·분석", "AI 학습", "퀴즈 대결", "게시판", "회원", "시험 일정", "모의고사"];
 
 const labels: Record<string, string> = { "회원": "로그인 · 가입" };
 
