@@ -12,6 +12,9 @@ export default function QuizDuel({user,onPractice}:{user:Account;onPractice:(id:
   const [rooms,setRooms]=useState<string[]>([]),[active,setActive]=useState("");
   const [error,setError]=useState(""),[busy,setBusy]=useState(false);
   const revision=useRef(0),locked=useRef(false),createId=useRef("");
+  const [copied,setCopied]=useState<{code:string;ok:boolean}|null>(null);
+  const inviteRef=useRef<HTMLInputElement>(null),copyTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  useEffect(()=>()=>clearTimeout(copyTimer.current),[]);
   useEffect(()=>{
     function restore(){
       const params=new URLSearchParams(location.search);
@@ -62,6 +65,20 @@ export default function QuizDuel({user,onPractice}:{user:Account;onPractice:(id:
     }catch(e){if(revision.current===rev)setError((e as Error).message);}
     finally{locked.current=false;setBusy(false);}
   }
+  async function copyInvite(code:string){
+    const input=inviteRef.current;
+    if(!input)return;
+    clearTimeout(copyTimer.current);
+    try{
+      await navigator.clipboard.writeText(input.value);
+      setCopied({code,ok:true});
+      copyTimer.current=setTimeout(()=>setCopied(null),3000);
+    }catch{
+      input.focus();input.setSelectionRange(0,input.value.length);
+      setCopied({code,ok:false});
+    }
+  }
+  const copyStatus=copied&&copied.code===room?.code?copied:null;
   const q=room?.questionId?questionById.get(room.questionId):undefined;
   const host=room?.host.id===user.id;
   const last=room?.results[room.results.length-1];
@@ -85,7 +102,8 @@ export default function QuizDuel({user,onPractice}:{user:Account;onPractice:(id:
             <div className={`duel-player${room.guest&&!host?" me":""}`}>{room.guest?<><Avatar name={room.guest.nickname} size={44}/><b>{room.guest.nickname}{!host&&<em> 나</em>}</b><strong>{room.scores[room.guest.id]}</strong></>:<><span className="avatar avatar-empty" style={{width:44,height:44}}>?</span><b>친구 대기 중</b><strong>–</strong></>}</div>
           </div>
           <ol className="duel-rounds" aria-label="라운드 진행">{Array.from({length:roundCount}).map((_,i)=>{const r=room.results[i];return <li key={i} className={r?(r.winner===user.id?"win":r.winner?"lose":"draw"):i===room.index&&room.phase!=="waiting"&&room.phase!=="finished"?"now":""} aria-label={`${i+1}라운드 ${r?(r.winner===user.id?"내 득점":r.winner?"상대 득점":"무득점"):"진행 전"}`}/>;})}</ol></header>
-        {room.phase==="waiting"&&<><p className="duel-code">방 코드 <strong>{room.code}</strong></p><label className="duel-invite">초대 링크 <input readOnly value={location.origin+"/?"+new URLSearchParams({view:"퀴즈 대결",join:room.code})} onFocus={e=>e.target.select()}/></label>
+        {room.phase==="waiting"&&<><p className="duel-code">방 코드 <strong>{room.code}</strong></p><label className="duel-invite">초대 링크 <input ref={inviteRef} readOnly value={location.origin+"/?"+new URLSearchParams({view:"퀴즈 대결",join:room.code})} onFocus={e=>e.target.select()}/></label>
+          <div style={{textAlign:"center",marginBottom:14}}><button type="button" onClick={()=>void copyInvite(room.code)}>초대 링크 복사</button><span role="status" className={copyStatus&&!copyStatus.ok?"form-error":undefined} style={{display:"block",marginTop:6,fontSize:13}}>{copyStatus?(copyStatus.ok?"초대 링크를 복사했어요. 친구에게 보내 주세요.":"자동 복사가 되지 않았어요. 위 링크를 선택해 두었으니 Ctrl+C(휴대폰은 길게 눌러 복사)로 직접 복사해 주세요."):""}</span></div>
           {host?<button className="primary-button" disabled={busy||!room.guest} onClick={()=>void run("duel.start",{code:active,index:0})}>대결 시작</button>:<p>방장이 시작하면 첫 문제가 열려요.</p>}</>}
         {room.phase==="playing"&&(q?<><div className="duel-timer"><span>남은 시간 {Math.max(0,Math.ceil((room.ends-room.serverNow)/1000))}초</span><span className="duel-timer-bar"><span style={{width:`${Math.max(0,Math.min(100,(room.ends-room.serverNow)*100/Math.max(1,room.ends-room.opens)))}%`}}/></span></div><h3 className="preserve-lines"><InlineText text={q.question}/></h3>
           <div className="duel-answers">{q.options.map(o=><button key={o.number} disabled={busy||!!room.choice} aria-pressed={room.choice===o.number} onClick={()=>void run("duel.answer",{code:active,index:room.index,choice:o.number})}><span className="duel-num">{o.number}</span><span><InlineText text={o.text}/></span></button>)}</div>
