@@ -1,7 +1,7 @@
 # 요구사항과 실작업 문서
 
 원본: `smu-security-study-requirements.docx` 0.9(2026-11-12).
-현재 Markdown 버전은 **0.11.3(2026-12-06)**이다. 필수 기능 33개, 선택 기능 2개, 추가 기능 14개, 수용시험 24개를 관리한다. PR #12에서 통합 프로토타입을 병합했으며 Vercel 운영에서 계정·채점·기록 유지·Gemini 추가 해설을 확인했다. 구현 상태는 [기능 색인](requirements/INDEX.md), 검증 결과와 남은 항목은 [공용 검증 기록](working/quality-results.md)에서 확인한다.
+현재 Markdown 버전은 **0.11.4(2026-12-08)**이다. 필수 기능 33개, 선택 기능 2개, 추가 기능 14개, 수용시험 24개를 관리한다. PR #12에서 통합 프로토타입을 병합했으며 Vercel 운영에서 계정·채점·기록 유지·Gemini 추가 해설을 확인했다. 구현 상태는 [기능 색인](requirements/INDEX.md), 검증 결과와 남은 항목은 [공용 검증 기록](working/quality-results.md)에서 확인한다.
 
 ## 프로젝트에 넣기
 
