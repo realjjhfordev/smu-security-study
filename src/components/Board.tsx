@@ -84,7 +84,8 @@ export default function Board({user,onLogin}:{user:Account|null;onLogin:()=>void
   function submit(event:FormEvent<HTMLFormElement>,action:string,extra:Record<string,unknown>={}){
     event.preventDefault();
     const form=event.currentTarget;
-    void run(action,{...Object.fromEntries(new FormData(form)),...extra},form);
+    const requestId=action==="post.new"||action==="post.comment"?crypto.randomUUID():undefined;
+    void run(action,{...Object.fromEntries(new FormData(form)),...extra,...(requestId?{requestId}:{})},form);
   }
   const q=query.trim().toLowerCase();
   const visible=page.items;
