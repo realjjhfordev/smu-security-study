@@ -2,14 +2,14 @@
 
 작업할 ID를 찾았으면 해당 파일만 읽는다. 모든 기능의 상세를 연속으로 읽을 필요는 없다.
 
-현재 상태는 2026-12-01 기준이다. GitHub `main`의 PR #12 병합본을 기준으로 구현 상태를 적었다. 운영에서 직접 확인한 범위와 로컬 검증 근거는 [검증 기록](../working/quality-results.md)에 있다. 세부 명세의 최초 판정은 이력으로 남기며, 최신 단계별 수용시험 결과는 [시험 색인](../tests/INDEX.md)에서 확인한다.
+현재 상태는 담당 범위(M01·M06) 2026-12-14, 나머지 기능 2026-12-01 이후 각 기록 기준이다. 세부 명세의 판정과 최신 단계별 수용시험 결과를 함께 확인한다.
 
 | ID | 기능 | 담당 | 작업 단계 | 현재 상태 |
 | --- | --- | --- | --- | --- |
-| [FR-AUTH-01](auth/FR-AUTH-01.md) | 이메일 회원가입 | 안재우 | [M01](../milestones/M01.md) | 운영 핵심 흐름 확인 |
-| [FR-AUTH-02](auth/FR-AUTH-02.md) | 로그인 | 안재우 | [M01](../milestones/M01.md) | 운영 핵심 흐름 확인 |
-| [FR-AUTH-03](auth/FR-AUTH-03.md) | 로그아웃 | 안재우 | [M01](../milestones/M01.md) | 운영 핵심 흐름 확인 |
-| [FR-AUTH-04](auth/FR-AUTH-04.md) | 접근 권한과 로그인 상태 확인 | 안재우 | [M01](../milestones/M01.md) | 구현 · 로컬 계정 격리 확인 |
+| [FR-AUTH-01](auth/FR-AUTH-01.md) | 이메일 회원가입 | 안재우 | [M01](../milestones/M01.md) | A 충족 · 통신 실패 B 미검증 |
+| [FR-AUTH-02](auth/FR-AUTH-02.md) | 로그인 | 안재우 | [M01](../milestones/M01.md) | A 충족 · 복귀 주소 B 부분 검증 |
+| [FR-AUTH-03](auth/FR-AUTH-03.md) | 로그아웃 | 안재우 | [M01](../milestones/M01.md) | A 충족 · 통신 실패 B 미검증 |
+| [FR-AUTH-04](auth/FR-AUTH-04.md) | 접근 권한과 로그인 상태 확인 | 안재우 | [M01](../milestones/M01.md) | 계정 격리 충족 · D02/AT-02 충돌로 부분 충족 |
 | [FR-LRN-01](lrn/FR-LRN-01.md) | 단원과 개념요약 조회 | 정재호 | [M02](../milestones/M02.md) | 학습 화면 구현 · 자료 검사 확인 |
 | [FR-LRN-02](lrn/FR-LRN-02.md) | 개념 검색과 범위 필터 | 정재호 | [M02](../milestones/M02.md) | 학습 화면 구현 · 자료 검사 확인 |
 | [FR-LRN-03](lrn/FR-LRN-03.md) | 관련 기출문제와 개념 연결 | 정재호 | [M02](../milestones/M02.md) | 학습 화면 구현 · 자료 검사 확인 |
@@ -28,10 +28,10 @@
 | [FR-CHL-02](chl/FR-CHL-02.md) | 초대 링크·코드와 참가 | 이재윤 | [M05](../milestones/M05.md) | 구현 · 5라운드 다계정 검사 |
 | [FR-CHL-03](chl/FR-CHL-03.md) | 라운드 답안과 득점 | 이재윤 및 윤도경 | [M05](../milestones/M05.md) | 구현 · 5라운드 다계정 검사 |
 | [FR-CHL-04](chl/FR-CHL-04.md) | 대결 결과와 내 방 목록 | 이재윤 | [M05](../milestones/M05.md) | 구현 · 5라운드 다계정 검사 |
-| [FR-COM-01](com/FR-COM-01.md) | 게시글 목록과 상세 조회 | 안재우 | [M06](../milestones/M06.md) | 구현 · 로컬 게시판 통합 검사 확인 |
-| [FR-COM-02](com/FR-COM-02.md) | 게시글 작성 | 안재우 | [M06](../milestones/M06.md) | 구현 · 로컬 게시판 통합 검사 확인 |
-| [FR-COM-03](com/FR-COM-03.md) | 게시글 수정과 삭제 | 안재우 | [M06](../milestones/M06.md) | 구현 · 로컬 게시판 통합 검사 확인 |
-| [FR-COM-04](com/FR-COM-04.md) | 댓글 작성과 조회 | 안재우 | [M06](../milestones/M06.md) | 구현 · 로컬 게시판 통합 검사 확인 |
+| [FR-COM-01](com/FR-COM-01.md) | 게시글 목록과 상세 조회 | 안재우 | [M06](../milestones/M06.md) | A/B/C 충족 |
+| [FR-COM-02](com/FR-COM-02.md) | 게시글 작성 | 안재우 | [M06](../milestones/M06.md) | A/B/C 충족 · 서버 중복 방지 |
+| [FR-COM-03](com/FR-COM-03.md) | 게시글 수정과 삭제 | 안재우 | [M06](../milestones/M06.md) | A/C 충족 · 삭제 정책 결정 대기 |
+| [FR-COM-04](com/FR-COM-04.md) | 댓글 작성과 조회 | 안재우 | [M06](../milestones/M06.md) | A/B/C 충족 · 서버 중복 방지 |
 | [FR-SYS-01](sys/FR-SYS-01.md) | 화면 이동과 주소 상태 복원 | 정재호 및 전원 | [M07](../milestones/M07.md) | 주소 상태 복원 구현 · 실제 기기 검수 대기 |
 | [FR-SYS-02](sys/FR-SYS-02.md) | 학습 자료 등록과 연결 검증 | 정재호 | [M02](../milestones/M02.md) | 703문항 검사 및 공개 응답 표본 확인 |
 | [FR-PLN-01](pln/FR-PLN-01.md) | 시험 목표와 공부 가능 일정 입력 | 팀에서 배정 | [M08](../milestones/M08.md) | 구현 · 로컬 일정 저장·완료 이력 확인 |

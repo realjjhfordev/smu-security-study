@@ -74,6 +74,7 @@ const difficultyGuide:Record<Difficulty,string> = {
   harder:"난이도: 원래 문항보다 한 단계 어렵게. 같은 개념을 실제 상황에 적용하는 사례형이나 비슷한 개념을 비교·구분하는 문항으로 만들고, 그럴듯한 오답 보기를 넣는다. 해설에서는 각 오답이 왜 틀렸는지도 짚는다.",
 };
 type StoredGroup = {id:string;owner:string;name:string;members:string[];messages:{id:string;author:string;senderId?:string;body:string;date:string}[]};
+type PostRequest = {postId:string;title?:string;body:string;commentId?:string};
 function groupView(group:StoredGroup,actor:string):Group {
   const joined=group.members.includes(actor);
   return {id:group.id,name:group.name,owner:group.owner,members:group.members.length,joined,
@@ -403,9 +404,20 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
         return exam;
       }
       case "post.new": {
+        const title=text(data.title,1,100), body=text(data.body,1,3000);
+        const requestId=typeof data.requestId==="string"?id(data.requestId):randomUUID();
+        const requestKey=owner+":"+requestId;
+        const previous=await get<PostRequest>("post-request",requestKey,owner);
+        if(previous){
+          ensure(previous.title===title&&previous.body===body,"제출 정보가 변경되었어요.",409);
+          const saved=await get<Post>("post",previous.postId);
+          ensure(saved,"게시글을 찾을 수 없어요.",404);
+          return saved;
+        }
         const created=now();
-        const post:Post={id:randomUUID(),owner,author:user.nickname,title:text(data.title,1,100),body:text(data.body,1,3000),date:created,updated:created,comments:[]};
+        const post:Post={id:randomUUID(),owner,author:user.nickname,title,body,date:created,updated:created,comments:[]};
         await put("post",post.id,owner,post);
+        await put("post-request",requestKey,owner,{postId:post.id,title,body} satisfies PostRequest);
         return post;
       }
       case "post.edit":
@@ -413,7 +425,19 @@ async function dispatch(action:string, data:Record<string,unknown>, user:Account
       case "post.comment": {
         const post=await get<Post>("post",id(data.id));
         ensure(post,"게시글을 찾을 수 없어요.",404);
-        if(action==="post.comment") post.comments.push({id:randomUUID(),author:user.nickname,body:text(data.body,1,1000),date:now()});
+        if(action==="post.comment") {
+          const body=text(data.body,1,1000);
+          const requestId=typeof data.requestId==="string"?id(data.requestId):randomUUID();
+          const requestKey=owner+":"+requestId;
+          const previous=await get<PostRequest>("comment-request",requestKey,owner);
+          if(previous){
+            ensure(previous.postId===post.id&&previous.body===body,"제출 정보가 변경되었어요.",409);
+            return post;
+          }
+          const comment={id:randomUUID(),author:user.nickname,body,date:now()};
+          post.comments.push(comment);
+          await put("comment-request",requestKey,owner,{postId:post.id,body,commentId:comment.id} satisfies PostRequest);
+        }
         else {
           ensure(post.owner===owner,"작성자만 변경할 수 있어요.",403);
           if(action==="post.delete") { await remove("post",post.id,owner); return {}; }

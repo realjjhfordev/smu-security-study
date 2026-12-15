@@ -14,7 +14,7 @@ async function request(action,data={},cookie=activeCookie,status=200){
   const value=await response.json();
   const allowed=Array.isArray(status)?status:[status];
   assert.ok(allowed.includes(response.status),`${action}: expected ${allowed}, got ${response.status}`);
-  return {value,cookie:response.headers.get("set-cookie")?.split(";")[0]};
+  return {value,status:response.status,cookie:response.headers.get("set-cookie")?.split(";")[0]};
 }
 async function account(name){
   const email=`${name}-${runId}@example.test`, password="Passphrase-test-123!";
@@ -39,6 +39,7 @@ async function authChecks(){
     assert.ok(invalid.value.error.includes(`(${tries}/5)`));
   }
   await request("signup",{email,nickname:"인증",password:"password1",confirmation:"password1",code:first.devCode},"",400); // weak password
+  await request("signup",{email,nickname:"인증",password,confirmation:"다른-password-456!",code:first.devCode},"",400);
   await request("signup",{email,nickname:"인증",password,confirmation:password,code:first.devCode},"");
   // Reset: unknown emails look the same as known ones; the code changes the password and ends sessions.
   const {value:unknown}=await request("auth.code",{email:`nobody-${runId}@example.test`,purpose:"reset"},"");
@@ -181,13 +182,33 @@ async function adminChecks(userCookie){
   assert.ok(!changed.days.some(day=>day.date===first.date));
   assert.equal((await request("plan.get",{},b.cookie)).value,null);
 
-  const post=(await request("post.new",{title:"질문",body:"본문"})).value;
+  await request("post.new",{title:"   ",body:"본문"},activeCookie,400);
+  await request("post.new",{title:"가".repeat(101),body:"본문"},activeCookie,400);
+  await request("post.comment",{id:"missing",body:"댓글"},activeCookie,404);
+  const postRequest=randomUUID();
+  const post=(await request("post.new",{title:"질문",body:"본문",requestId:postRequest})).value;
+  assert.equal((await request("post.new",{title:"질문",body:"본문",requestId:postRequest})).value.id,post.id);
+  await request("post.new",{title:"변조",body:"본문",requestId:postRequest},activeCookie,409);
   assert.ok((await request("posts",{},"")).value.some(entry=>entry.id===post.id));
   await request("post.delete",{id:post.id},b.cookie,403);
-  await request("post.comment",{id:post.id,body:"댓글"},b.cookie);
+  await request("post.comment",{id:post.id,body:"댓글"},"",401);
+  await request("post.comment",{id:post.id,body:"   "},b.cookie,400);
+  await request("post.comment",{id:post.id,body:"가".repeat(1001)},b.cookie,400);
+  const commentRequest=randomUUID();
+  await request("post.comment",{id:post.id,body:"댓글",requestId:commentRequest},b.cookie);
+  const retried=(await request("post.comment",{id:post.id,body:"댓글",requestId:commentRequest},b.cookie)).value;
+  assert.equal(retried.comments.filter(comment=>comment.body==="댓글").length,1);
+  await request("post.comment",{id:post.id,body:"변조 댓글",requestId:commentRequest},b.cookie,409);
   const edited=(await request("post.edit",{id:post.id,updated:post.updated,title:"수정",body:"내용"})).value;
   assert.equal(edited.comments[0].author,"사용자B");
+  const competing=await Promise.all([
+    request("post.edit",{id:post.id,updated:edited.updated,title:"동시 수정 A",body:"내용"},activeCookie,[200,409]),
+    request("post.edit",{id:post.id,updated:edited.updated,title:"동시 수정 B",body:"내용"},activeCookie,[200,409]),
+  ]);
+  assert.deepEqual(competing.map(result=>result.status).sort(),[200,409]);
   await request("post.delete",{id:post.id});
+  await request("post.get",{id:post.id},"",404);
+  await request("post.comment",{id:post.id,body:"삭제 후 댓글"},b.cookie,404);
 
   const creation={requestId:randomUUID()};
   const room=(await request("duel.new",creation)).value, code=room.code;
